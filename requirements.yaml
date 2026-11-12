@@ -1,0 +1,61 @@
+# Acme Crédit - frugal and compliant AI solution: what "good enough" means and what we accept to spend.
+# Filled together in step 0. Code and tests read this file; nobody hard-codes a threshold.
+# All values are for the synthetic workshop data at --scale 1.
+
+solution:
+  name: Acme Crédit - adviser support (score + procedures assistant)
+  owner: Data Science and AI team
+  intended_use: >
+    Help credit advisers: (1) a default-risk score shown next to a credit application,
+    (2) an assistant that finds the internal procedure answering an adviser's question.
+    The adviser keeps the final decision; neither component decides alone.
+  human_oversight: The adviser sees the score, its main drivers and the sources of every answer, and can override.
+
+# Step 0 - classification (engineer's reading, to be confirmed by Compliance and the DPO; not legal advice)
+components:
+  default_risk_score:
+    type: classic ML (tabular)
+    ai_act_reading: probably high-risk (creditworthiness of natural persons, Annex III 5(b))
+    consequences: [run log, model card, data governance, human oversight, accuracy and robustness monitoring]
+  procedures_assistant:
+    type: RAG on internal procedures, used by advisers only
+    ai_act_reading: mostly transparency (users know it is an AI; answers cite their sources)
+    consequences: [log question + sources + document versions, show sources to the adviser]
+  coding_agent:
+    type: development tool, not part of the deployed system
+    ai_act_reading: no specific obligation as a tool; the code it writes follows the rules above
+    consequences: [versioned context file, generated code is reviewed and tested like any code]
+
+quality:                       # minimum quality: below this, a cheaper option is NOT acceptable
+  score:
+    min_gini_oot: null          # TODO step 0 - out-of-time test, months 20-24
+    max_brier: 0.06
+    elbow_tolerance_gini: null  # TODO step 0 - "simplest model within 1 Gini point of the best"
+    forbidden_features: [collections_flag_days]   # known only after default (leak)
+  pipeline:
+    max_abs_diff_vs_reference: 1.0e-9   # optimisation must not change the result
+  rag:
+    min_hit_rate: null           # TODO step 0 - the expected document is among the sources
+    min_key_facts_found: null    # TODO step 0 - share of key facts present in the answer
+  agent_context:
+    min_fact_coverage: 1.0      # the context file states every fact the tasks need
+
+budgets:                       # resource budgets (proxies: time, memory, rows, tokens)
+  pipeline:
+    max_time_ratio_vs_reference: 5.0    # median time / median of a fixed reference query, same job, same machine
+    max_rows_scanned_share: 0.10        # rows read from storage / rows of the three source tables
+    max_peak_py_mb: 20                  # Python allocations only (tracemalloc)
+  score:
+    max_fit_s: 3.0                      # on a laptop; the chosen model must fit in this
+    max_features: 20                    # each feature must be collected, governed and monitored
+  rag:
+    max_prompt_tokens_mean: null         # TODO step 0 - tokens = cost unit of the assistant (estimated chars/4 in stub mode)
+    max_prompt_tokens_per_question: 800
+    default_top_k: 3
+  agent_context:
+    max_tokens: null                     # TODO step 0 - sent again with every conversation turn
+
+trace:
+  file: trace/runs.jsonl
+  required_fields: [run_id, timestamp, step, data_version, code_version, model, params, metrics, validated_by]
+  rag_answer_fields: [question, filters, top_k, sources, document_versions, answer, prompt_tokens]

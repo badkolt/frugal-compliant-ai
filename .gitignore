@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+*.egg-info
+.venv
+.uv-cache/
+
+# Generated data and run outputs (re-created while you work)
+data/
+trace/*.jsonl
+results/
+MODEL_CARD.md

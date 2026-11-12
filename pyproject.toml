@@ -1,0 +1,28 @@
+[project]
+name = "frugal"
+version = "0.1.0"
+description = "Frugal and compliant AI - guided workshop (synthetic Acme Crédit data)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "duckdb>=2.0.0",
+    "numpy>=2.4.6",
+    "pandas>=3.1.1",
+    "pyarrow>=26.0.1",
+    "pytest>=9.2.0",
+    "pyyaml>=6.0.2",
+    "scikit-learn>=1.9.1",
+]
+
+[project.optional-dependencies]
+live = [
+    "httpx>=0.28.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+markers = ["perf: quality and performance guard (step 3)"]
+testpaths = ["tests"]
