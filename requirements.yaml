@@ -28,15 +28,15 @@ components:
 
 quality:                       # minimum quality: below this, a cheaper option is NOT acceptable
   score:
-    min_gini_oot: null          # TODO step 0 - out-of-time test, months 20-24
+    min_gini_oot: 0.45          # out-of-time test, months 20-24
     max_brier: 0.06
-    elbow_tolerance_gini: null  # TODO step 0 - "simplest model within 1 Gini point of the best"
+    elbow_tolerance_gini: 0.01  # "simplest model within 1 Gini point of the best"
     forbidden_features: [collections_flag_days]   # known only after default (leak)
   pipeline:
     max_abs_diff_vs_reference: 1.0e-9   # optimisation must not change the result
   rag:
-    min_hit_rate: null           # TODO step 0 - the expected document is among the sources
-    min_key_facts_found: null    # TODO step 0 - share of key facts present in the answer
+    min_hit_rate: 0.9           # the expected document is among the sources
+    min_key_facts_found: 0.9    # share of key facts present in the answer
   agent_context:
     min_fact_coverage: 1.0      # the context file states every fact the tasks need
 
@@ -49,11 +49,11 @@ budgets:                       # resource budgets (proxies: time, memory, rows, 
     max_fit_s: 3.0                      # on a laptop; the chosen model must fit in this
     max_features: 20                    # each feature must be collected, governed and monitored
   rag:
-    max_prompt_tokens_mean: null         # TODO step 0 - tokens = cost unit of the assistant (estimated chars/4 in stub mode)
+    max_prompt_tokens_mean: 500         # tokens = cost unit of the assistant (estimated chars/4 in stub mode)
     max_prompt_tokens_per_question: 800
     default_top_k: 3
   agent_context:
-    max_tokens: null                     # TODO step 0 - sent again with every conversation turn
+    max_tokens: 800                     # sent again with every conversation turn
 
 trace:
   file: trace/runs.jsonl
