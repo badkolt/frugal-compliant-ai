@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 from pathlib import Path
 
@@ -96,10 +97,39 @@ def slow_pipeline(data: Path, region: str = REGION, timings: dict | None = None)
     return pd.DataFrame(rows, columns=COLS)
 
 
-# --------------------------------------------------------------------------- fast (step 1)
-def fast_pipeline(data: Path, region: str = REGION) -> pd.DataFrame:
-    """TODO step 1: same result as slow_pipeline, a fraction of the work. Profile first."""
-    raise NotImplementedError("step 1: profile slow_pipeline, then write fast_pipeline together")
+# --------------------------------------------------------------------------- fast (after step 1)
+FAST_SQL = """
+WITH cust AS (            -- D1: one row per customer, latest created_at wins
+    SELECT customer_id, region
+    FROM read_parquet('{d}/customers.parquet')
+    QUALIFY row_number() OVER (PARTITION BY customer_id ORDER BY created_at DESC) = 1
+),
+cohort AS (SELECT customer_id FROM cust WHERE region = $region),
+cred AS (                 -- filter before join
+    SELECT credit_id, customer_id
+    FROM read_parquet('{d}/credits.parquet')
+    WHERE customer_id IN (SELECT customer_id FROM cohort)
+),
+pay AS (                  -- D4: orphans dropped by the inner join; D3: greatest(0, ...)
+    SELECT c.customer_id, p.credit_id, p.due_date, p.paid_date,
+           greatest(0, date_diff('day', p.due_date, coalesce(p.paid_date, DATE '{ref}'))) AS delay_days
+    FROM read_parquet('{d}/payments.parquet') p
+    JOIN cred c USING (credit_id)
+    WHERE p.due_date <= DATE '{ref}'
+)
+SELECT customer_id,
+       count(DISTINCT credit_id)      AS n_credits,
+       count(*)                       AS n_payments,
+       avg(delay_days)                AS mean_delay_days,
+       max(delay_days)                AS max_delay_days,
+       avg((delay_days > 30)::DOUBLE) AS share_late_30
+FROM pay
+GROUP BY customer_id
+ORDER BY customer_id
+"""
+
+COHORT_PAYMENTS_SQL = FAST_SQL.split("SELECT customer_id,\n       count(")[0] + \
+    "SELECT customer_id, credit_id, due_date, paid_date FROM pay"
 
 
 REFERENCE_WORKLOAD_SQL = "SELECT count(*), avg(amount_due) FROM read_parquet('{d}/payments.parquet')"
@@ -112,7 +142,35 @@ def reference_workload(data: Path) -> None:
     con.close()
 
 
-build_summary = slow_pipeline   # the version the rest of the solution uses
+def fast_pipeline(data: Path, region: str = REGION) -> pd.DataFrame:
+    """Parquet + column projection, one set-based query, filter before join, no DISTINCT *."""
+    regression = os.environ.get("FRUGAL_REGRESSION")   # step 3: inject a regression, see the guard fail
+    con = duckdb.connect()
+    if regression == "dedup":   # "simpler" dedup that forgets the business rule (latest created_at wins)
+        sql = FAST_SQL.replace("""    SELECT customer_id, region
+    FROM read_parquet('{d}/customers.parquet')
+    QUALIFY row_number() OVER (PARTITION BY customer_id ORDER BY created_at DESC) = 1""",
+                               """    SELECT DISTINCT customer_id, region FROM read_parquet('{d}/customers.parquet')""")
+        df = con.execute(sql.format(d=data.as_posix(), ref=REF_DATE), {"region": region}).df()
+        con.close()
+        return df
+    if regression == "apply":   # step 3: an innocent-looking "simplification"
+        p = con.execute(COHORT_PAYMENTS_SQL.format(d=data.as_posix(), ref=REF_DATE), {"region": region}).df()
+        con.close()
+        p["delay_days"] = p.apply(
+            lambda r: max(0, ((r["paid_date"] if pd.notna(r["paid_date"]) else REF) - r["due_date"]).days),
+            axis=1)
+        out = p.groupby("customer_id").agg(
+            n_credits=("credit_id", "nunique"), n_payments=("credit_id", "size"),
+            mean_delay_days=("delay_days", "mean"), max_delay_days=("delay_days", "max"),
+            share_late_30=("delay_days", lambda d: (d > 30).mean())).reset_index()
+        return out[COLS]
+    df = con.execute(FAST_SQL.format(d=data.as_posix(), ref=REF_DATE), {"region": region}).df()
+    con.close()
+    return df
+
+
+build_summary = fast_pipeline   # the version the rest of the solution uses
 
 
 # --------------------------------------------------------------------------- reference and helpers
@@ -189,7 +247,10 @@ def reads(version: str, data: Path, region: str = REGION) -> dict[str, int]:
         tables = json.loads((data / "manifest.json").read_text())["tables"]
         return {"rows_scanned": sum(tables[t] for t in ("customers", "credits", "payments")),
                 "bytes_read": sum((data / f"{t}.csv").stat().st_size for t in ("customers", "credits", "payments"))}
-    raise NotImplementedError("step 1: measure what fast_pipeline reads with frugal.measure.duckdb_io")
+    con = duckdb.connect()
+    io = duckdb_io(con, FAST_SQL.format(d=data.as_posix(), ref=REF_DATE), {"region": region})
+    con.close()
+    return io
 
 
 def main(argv: list[str] | None = None) -> None:
