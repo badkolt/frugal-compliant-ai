@@ -2,6 +2,8 @@
 
 > **En une phrase :** on remplace un modèle « tout, partout » (80 variables, Gini trompeur de 0,91) par **le modèle le
 > plus simple qui atteint la qualité requise** : 10 variables, Gini honnête de 0,506, entraînement 3 fois plus court.
+>
+> Termes techniques : [glossaire](glossaire.md) · Tables et fichiers : [dictionnaire des données](donnees.md)
 
 ---
 

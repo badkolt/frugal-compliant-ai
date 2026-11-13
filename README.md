@@ -15,6 +15,9 @@ Toutes les données sont synthétiques. Rien ne quitte votre machine.
 3. [Valider et comprendre le résultat dans le rapport](#3-valider-et-comprendre-le-rapport)
 4. [Passer à l'étape suivante](#4-passer-à-létape-suivante)
 
+À garder ouverts pendant la démo : le [glossaire](steps/glossaire.md) (Gini, AUC, fuite, token, RAG…) et le
+[dictionnaire des données](steps/donnees.md) (chaque table et chaque fichier, champ par champ).
+
 ---
 
 ## 1. Installer et générer les données
@@ -38,8 +41,10 @@ Ce que fabrique `data_gen` : les données fictives de toute la démo, identiques
 |---|---|---|
 | `data/customers`, `credits`, `payments` (`.csv` et `.parquet`) | 202 000 clients, 300 000 crédits, 5,6 millions d'échéances | 1 |
 | `data/scoring_features.parquet` | 300 000 dossiers × 80 variables, et la cible « défaut à 12 mois » | 2 |
-| `data/rag_docs/` | 41 procédures et fiches internes | 4a |
+| `data/rag_docs/` | 40 procédures, fiches produit et FAQ internes | 4a |
 | `data/manifest.json` | la description des données ; son empreinte devient la `data_version` notée dans chaque trace | toutes |
+
+Le détail de chaque colonne est dans le [dictionnaire des données](steps/donnees.md).
 
 Des défauts sont glissés exprès, comme dans de vraies données : clients en double, paiements orphelins, revenus
 manquants, une variable qui « triche », deux versions d'une même procédure. Les guides montrent où ils se cachent.
@@ -227,7 +232,7 @@ LLM_API_KEY=<clé>
 |---|---|
 | `requirements.yaml` | le contrat : seuils de qualité, budgets de ressources, champs de trace ; lu par le code et les tests |
 | `src/frugal/` | générateur de données, pipeline, sélection de modèle, mesure, trace, rapport, outil SQL, RAG |
-| `steps/` | un guide par étape |
+| `steps/` | un guide par étape, le glossaire (`glossaire.md`) et le dictionnaire des données (`donnees.md`) |
 | `tests/` | garde-fous de qualité et de performance (`uv run pytest -m perf`) |
 | `.gitlab-ci.yml` | le job de CI qui lance le garde-fou |
 | `agent_lab/` | tâches et variantes de contexte pour l'agent de code (étape 4b) |

@@ -3,6 +3,8 @@
 > **En une phrase :** un script met 25 secondes à résumer les retards de paiement de 3 000 clients ; on mesure où part
 > le temps, on le réécrit pour qu'il prenne 0,03 seconde et lise 20 fois moins de données, on prouve que le résultat est
 > identique, et chaque run est tracé.
+>
+> Termes techniques : [glossaire](glossaire.md) · Tables et fichiers : [dictionnaire des données](donnees.md)
 
 ---
 

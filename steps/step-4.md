@@ -5,6 +5,8 @@
 > réponses avec deux fois moins de tokens, et l'agent de code passe de 27 000 à 430 tokens par tour.
 
 L'étape a deux parties : **4a. l'assistant des conseillers (RAG)**, puis **4b. l'agent de code**.
+>
+> Termes techniques : [glossaire](glossaire.md) · Tables et fichiers : [dictionnaire des données](donnees.md)
 
 ---
 

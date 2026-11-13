@@ -2,6 +2,8 @@
 
 > **En une phrase :** les seuils et budgets de `requirements.yaml` deviennent des **tests automatiques** ; si quelqu'un
 > rend le code plus lent, plus gourmand ou faux, le test passe au rouge, sur sa machine comme en CI.
+>
+> Termes techniques : [glossaire](glossaire.md) · Tables et fichiers : [dictionnaire des données](donnees.md)
 
 ---
 

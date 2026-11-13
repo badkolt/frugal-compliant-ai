@@ -2,6 +2,8 @@
 
 > **En une phrase :** avant toute optimisation, on écrit dans un fichier **la qualité minimale acceptable** (seuils) et
 > **les ressources qu'on accepte de dépenser** (budgets). Tout le reste de la démo s'y réfère.
+>
+> Termes techniques : [glossaire](glossaire.md) · Tables et fichiers : [dictionnaire des données](donnees.md)
 
 ---
 

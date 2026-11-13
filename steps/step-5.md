@@ -2,6 +2,8 @@
 
 > **En une phrase :** on résume toute la démo sur une page : la solution, ses seuils de qualité, son budget de
 > ressources, ses traces et qui a validé, **avec des chiffres lus dans le journal, jamais de mémoire**.
+>
+> Termes techniques : [glossaire](glossaire.md) · Tables et fichiers : [dictionnaire des données](donnees.md)
 
 ---
 
