@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import warnings
 
 import duckdb
 
@@ -38,9 +39,13 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--max-rows", type=int, default=20)
     args = ap.parse_args(argv)
+    warnings.filterwarnings("ignore", message=".*inplace keyword.*")  # DuckDB/pandas 3 internal notice
     os.chdir(ROOT)              # relative paths such as 'data/payments.csv' work from anywhere
     con = connect()
-    m = measure(lambda: con.execute(args.query).df(), repeats=args.repeats, warmup=1, track_memory=False)
+    try:
+        m = measure(lambda: con.execute(args.query).df(), repeats=args.repeats, warmup=1, track_memory=False)
+    except duckdb.Error as e:   # a typo in the query: show DuckDB's message, not a Python traceback
+        raise SystemExit(f"SQL error: {e}")
     print(m.result.head(args.max_rows).to_string(index=False))
     if len(m.result) > args.max_rows:
         print(f"... ({len(m.result):,} rows in total)")

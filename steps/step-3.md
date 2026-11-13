@@ -1,22 +1,28 @@
-# Étape 3 – Évaluer et ajouter un garde-fou de performance (15 min)
+# Étape 3 – Protéger le gain : un garde-fou qualité + performance (15 min)
 
-Départ : `git checkout step-3`. Code : `tests/test_guard.py`, `.gitlab-ci.yml`.
+> **En une phrase :** les seuils et budgets de `requirements.yaml` deviennent des **tests automatiques** ; si quelqu'un
+> rend le code plus lent, plus gourmand ou faux, le test passe au rouge, sur sa machine comme en CI.
 
-## En une phrase
-Les seuils et budgets de `requirements.yaml` deviennent des **tests automatiques** : si quelqu'un rend le code plus lent,
-plus gourmand ou faux, le test passe au rouge.
+---
 
-## Pourquoi cette étape (ce que j'explique)
-- Un gain frugal non protégé disparaît au premier commit d'un collègue pressé. La performance se dégrade en silence,
+## 1. Objectif
+
+- **Un gain frugal non protégé disparaît** au premier commit d'un collègue pressé. La performance se dégrade en silence,
   un commit à la fois.
-- On teste **la qualité et le coût ensemble** : un code plus rapide mais faux doit échouer, un modèle moins cher mais
+- **On teste la qualité et le coût ensemble** : un code plus rapide mais faux doit échouer ; un modèle moins cher mais
   sous le seuil aussi.
-- On choisit des budgets **fiables**, sinon les tests deviennent instables et l'équipe apprend à les ignorer :
-  - le temps est **relatif** à une requête de référence lancée sur la même machine (pas « moins de 2 secondes ») ;
+- **On choisit des budgets fiables**, sinon les tests deviennent instables et l'équipe apprend à les ignorer :
+  - le temps est **relatif** à une requête de référence lancée sur la même machine, pas « moins de 2 secondes » ;
   - les lignes lues et le nombre de variables sont **déterministes** : toujours le même résultat.
 
-## Point de départ
-Aucun test. Au tag `step-4`, on trouve les 9 tests du garde-fou et le job de CI.
+## 2. Le code concerné
+
+| Fichier | Rôle |
+|---|---|
+| `tests/test_guard.py` | les 9 tests du pipeline (étape 1) et du modèle (étape 2) |
+| `tests/test_rag_guard.py`, `tests/test_agent_context.py` | les tests de l'étape 4 (RAG, contexte de l'agent) |
+| `.gitlab-ci.yml` | le job `perf-guard` qui lance les tests à chaque push |
+| `requirements.yaml` | les seuils et budgets que lisent les tests |
 
 | Test | Ce qu'il vérifie | Seuil lu dans `requirements.yaml` |
 |---|---|---|
@@ -30,59 +36,149 @@ Aucun test. Au tag `step-4`, on trouve les 9 tests du garde-fou et le job de CI.
 | `test_every_run_is_traced_with_required_fields` | chaque run a ses champs de trace | `trace.required_fields` |
 | `test_model_card_matches_last_run` | la model card correspond au dernier modèle | – |
 
-## Démo pas à pas
-1. **Je lance** `uv run pytest -m perf -v`.
-   **On voit** : tous les tests verts en ~3 s.
-2. **J'injecte une régression de performance** (code « simplifié » qui recalcule les retards ligne par ligne) :
-   ```
-   FRUGAL_REGRESSION=apply uv run pytest -m perf
-   ```
-   **On voit** : 2 échecs, `pipeline takes 50x the reference query (budget 5.0x)` et
-   `peak Python memory 50.9 MB (budget 20 MB)`.
-   **Je dis** : « le résultat est toujours juste, mais il coûte 50 fois plus : le garde-fou le voit ».
-3. **J'injecte une régression de qualité** (dédoublonnage « simplifié ») :
-   ```
-   FRUGAL_REGRESSION=dedup uv run pytest -m perf
-   ```
-   **On voit** : `optimised pipeline changed the result`.
-   **Je dis** : « aussi rapide, mais faux : le garde-fou le voit aussi ».
-4. **J'ouvre** `.gitlab-ci.yml` : le job `perf-guard` lance la même commande à chaque push, en `allow_failure: true` au début
-   (le temps de stabiliser les budgets), puis bloquant. Il garde le journal et la model card comme artefacts.
+Le test du temps, à montrer : il mesure **un rapport**, pas une durée.
+
+```python
+def test_pipeline_time_relative_to_reference(data):
+    ref = measure(lambda: pipeline.reference_workload(data), repeats=5)    # une requête fixe, même machine
+    cand = measure(lambda: pipeline.build_summary(data), repeats=5)        # le pipeline à protéger
+    ratio = cand.median_s / ref.median_s                                   # médiane de 5 mesures : peu de bruit
+    budget = get("budgets.pipeline.max_time_ratio_vs_reference")           # 5.0
+    assert ratio <= budget, f"pipeline takes {ratio:.1f}x the reference query (budget {budget}x)"
+```
+
+Le job de CI (`.gitlab-ci.yml`), à montrer :
+
+```yaml
+perf-guard:
+  script:
+    - uv sync --frozen
+    - uv run python -m frugal.data_gen --scale 0.2     # petites données : le job reste rapide
+    - uv run python -m frugal.model_select
+    - uv run pytest -m perf -v
+  artifacts:            # le journal des runs et la model card sont des preuves : on les garde
+    when: always
+    paths: [trace/runs.jsonl, MODEL_CARD.md, results/model_selection.csv]
+  allow_failure: true   # non bloquant le temps de stabiliser les budgets, puis bloquant
+```
+
+## 3. Pas à pas
+
+### 3.1 Lancer le garde-fou : tout est vert
+
+```bash
+uv run pytest -m perf -v -s
+```
+
+```
+tests/test_guard.py::test_pipeline_same_result_as_reference PASSED
+tests/test_guard.py::test_pipeline_time_relative_to_reference
+reference median=0.008s p90=0.009s peak_py_mem=0.0MB (n=5)
+candidate median=0.025s p90=0.028s peak_py_mem=0.0MB (n=5)
+ratio 3.0 (budget 5.0)
+PASSED
+...
+13 passed
+```
+
+**À lire :** le pipeline prend 3 fois le temps de la requête de référence ; le budget est 5. La marge absorbe le bruit
+de mesure, mais une régression ×10 sera attrapée.
+
+### 3.2 Casser la performance : code juste mais 50 fois plus lent
+
+Question au public : « un collègue “simplifie” le pipeline ; il devient 50 fois plus lent mais reste juste. Un test le verra-t-il ? »
+
+```bash
+FRUGAL_REGRESSION=apply uv run pytest -m perf
+```
+
+```
+FAILED tests/test_guard.py::test_pipeline_time_relative_to_reference - pipeline takes 50x the reference query (budget 5.0x)
+FAILED tests/test_guard.py::test_pipeline_peak_memory - peak Python memory 50.9 MB (budget 20 MB)
+2 failed, 11 passed
+```
+
+**À lire :** le résultat est toujours juste, mais il coûte 50 fois plus. Le garde-fou le voit.
+`FRUGAL_REGRESSION=apply` simule ce collègue : le retard est recalculé ligne par ligne en Python au lieu d'en SQL.
+
+### 3.3 Casser la qualité : code rapide mais faux
+
+```bash
+FRUGAL_REGRESSION=dedup uv run pytest -m perf
+```
+
+```
+FAILED tests/test_guard.py::test_pipeline_same_result_as_reference - optimised pipeline changed the result
+```
+
+**À lire :** aussi rapide, mais faux (c'est l'exercice de l'étape 1). Le garde-fou le voit aussi.
 
 Windows PowerShell : `$env:FRUGAL_REGRESSION="apply"; uv run pytest -m perf; Remove-Item Env:FRUGAL_REGRESSION`.
 
-## Prédire (question au public)
-Un collègue « simplifie » le pipeline. Un test le remarquera-t-il si le code devient 50 fois plus lent mais reste juste ?
-S'il reste rapide mais devient faux ?
+### 3.4 Vérifier que le journal est complet
 
-## Résultat attendu
+Un des tests vérifie que chaque run contient les champs exigés par `trace.required_fields`. Pour le voir en SQL :
+
+```bash
+uv run python -m frugal.sql "SELECT step, count(*) AS n_runs, count(DISTINCT code_version) AS n_code_versions, count(DISTINCT data_version) AS n_data_versions FROM read_json_auto('trace/runs.jsonl') GROUP BY step ORDER BY step"
+```
+
+```
+               step  n_runs  n_code_versions  n_data_versions
+     step1_pipeline       8                5                1
+        step2_model       6                4                1
+          step4_rag       3                2                1
+```
+
+**À lire :** une seule version des données partout (tous les chiffres portent sur les mêmes données) ; plusieurs
+versions du code, car le code a évolué. Pour chaque chiffre, on sait retrouver le code exact qui l'a produit.
+
+## 4. Valider dans le rapport
+
+Le rapport ne relance pas les tests (ils prennent quelques secondes et dépendent de la machine) : il le rappelle.
+
+```
+3. Guard - `uv run pytest -m perf` (run it; budgets in requirements.yaml)
+```
+
+| Ce qu'on vérifie | C'est validé si… |
+|---|---|
+| `uv run pytest -m perf` | `13 passed` |
+| `FRUGAL_REGRESSION=apply` | 2 échecs : temps et mémoire |
+| `FRUGAL_REGRESSION=dedup` | 1 échec : résultat différent de la référence |
+
+La validation de cette étape, c'est **le passage du vert au rouge** quand on casse volontairement quelque chose.
+
+## 5. La plus-value frugale
+
 | Situation | Résultat des tests |
 |---|---|
-| Code normal | 9 verts |
+| Code normal | 13 verts |
 | `FRUGAL_REGRESSION=apply` (lent, juste) | 2 rouges : temps, mémoire |
 | `FRUGAL_REGRESSION=dedup` (rapide, faux) | 1 rouge : résultat différent de la référence |
 
-## Visualiser le gain frugal
-- Le passage du vert au rouge **est** la visualisation : le gain des étapes 1 et 2 est maintenant protégé.
-- Le détail d'un test : `uv run pytest -m perf -v -s` affiche les temps mesurés et le ratio.
-- Le code ajouté : `git diff step-3 step-4 -- tests .gitlab-ci.yml`.
+| Question | Réponse |
+|---|---|
+| Quelle ressource a-t-on économisée ? | Les régressions futures : temps, lignes lues, mémoire, qualité. |
+| Était-ce nécessaire ? | Oui : sans test, le gain des étapes 1 et 2 ne survit pas à quelques mois de maintenance. |
+| Qu'a-t-on risqué ? | Des tests instables qu'on finit par ignorer. Parade : budgets relatifs et déterministes, médiane sur 5 mesures, CI non bloquante au début. |
 
-## À vous (5 min)
-Baissez `budgets.pipeline.max_time_ratio_vs_reference` dans `requirements.yaml` jusqu'à ce que le test échoue sur votre machine.
-Quelle marge est raisonnable ? Pourquoi pas un temps absolu en secondes ?
+**Lien AI Act :** exactitude et robustesse sont vérifiées à chaque changement, et la CI conserve le journal des runs et
+la model card comme preuves.
+
+## 6. À vous (5 min)
+
+Baissez `budgets.pipeline.max_time_ratio_vs_reference` dans `requirements.yaml` jusqu'à ce que le test échoue sur
+votre machine. Quelle marge est raisonnable ? Pourquoi pas un temps absolu en secondes ?
 
 <details><summary>Réponse attendue</summary>
 
-Le ratio normal est d'environ 3 sur un portable récent ; il échoue vers 2,5 à 3. Un budget à 5 laisse une marge contre le bruit
-et attrape quand même une régression ×10. Un temps absolu dépend de la machine : un runner de CI partagé peut être 2 à 3 fois
-plus lent qu'un portable, le test deviendrait instable. Le ratio s'annule de la vitesse de la machine. Remettez `5.0` ensuite.
+Le ratio normal est d'environ 3 sur un portable récent ; le test échoue vers 2,5 à 3. Un budget à 5 laisse une marge
+contre le bruit et attrape quand même une régression ×10. Un temps absolu dépend de la machine : un runner de CI partagé
+peut être 2 à 3 fois plus lent qu'un portable, le test deviendrait instable. Le ratio, lui, ne dépend pas de la vitesse
+de la machine. **Remettez `5.0` ensuite.**
 </details>
 
-## Les trois questions
-- Ressource économisée : les régressions futures (temps, lignes lues, mémoire, qualité).
-- Était-ce nécessaire ? Oui : sans test, le gain des étapes 1 et 2 ne survit pas à quelques mois de maintenance.
-- Risque : des tests instables qu'on finit par ignorer. Parade : budgets relatifs et déterministes, médiane sur 5 mesures.
+---
 
-## Lien AI Act
-Exactitude et robustesse sont vérifiées à chaque changement, et la CI conserve le journal des runs et la model card comme
-preuves.
+**Étape précédente :** [Étape 2 – Le modèle ML](step-2.md) · **Étape suivante →** [Étape 4 – RAG et agent de code](step-4.md)

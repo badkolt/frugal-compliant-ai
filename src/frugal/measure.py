@@ -81,8 +81,8 @@ def duckdb_io(con: Any, sql: str, params: Any = None) -> dict[str, int]:
     try:
         con.execute("PRAGMA enable_profiling='json'")
         con.execute(f"PRAGMA profiling_output='{Path(out).as_posix()}'")
-        con.execute(sql, params) if params is not None else con.execute(sql)
-        con.fetchall()
+        cur = con.execute(sql, params) if params is not None else con.execute(sql)
+        cur.df()                # .df() rather than fetchall(): time zones need no extra module (pytz)
         con.execute("PRAGMA disable_profiling")
         text = Path(out).read_text()
         # empty profile: the answer came from file metadata (e.g. count(*) on Parquet), nothing was scanned

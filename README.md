@@ -1,123 +1,218 @@
 # IA frugale et conforme – atelier guidé
 
-Démo guidée de 2 heures pour l'équipe Data Science et IA. On construit pas à pas une petite solution d'IA pour un organisme de crédit fictif (« Acme Crédit »). À chaque étape, on montre comment un choix technique peut être à la fois **frugal** (moins de ressources pour le même résultat) et **prêt pour l'AI Act européen** (traces et documentation dès le départ).
+Démo de 2 heures pour l'équipe Data Science et IA. On construit pas à pas une petite solution d'IA pour un organisme de
+crédit fictif, **Acme Crédit**, et on montre à chaque étape qu'un choix technique peut être à la fois :
 
-Toutes les données sont synthétiques. Aucune donnée client réelle n'est utilisée, et rien ne quitte votre machine.
+- **frugal** : le même résultat (ou un résultat suffisant) avec moins de ressources : temps, données lues, variables, tokens ;
+- **prêt pour l'AI Act** : chaque run est mesuré, tracé et documenté dès le départ.
 
-## Essayer la démo en 5 minutes
+Toutes les données sont synthétiques. Rien ne quitte votre machine.
 
-Prérequis : [uv](https://docs.astral.sh/uv/getting-started/installation/) installé, 8 Go de RAM, Windows, WSL, Linux ou macOS. Toutes les commandes se lancent **depuis la racine du projet** (`frugal-compliant-ai/`), dans un terminal.
+**Comment suivre la démo, en quatre temps :**
 
-**1. Installer et générer les données** (une seule fois, environ 1 minute) :
+1. [Installer et générer les données](#1-installer-et-générer-les-données) (une seule fois)
+2. [Ouvrir le guide d'une étape et le dérouler](#2-dérouler-une-étape) : objectif, code, commandes, snippets SQL
+3. [Valider et comprendre le résultat dans le rapport](#3-valider-et-comprendre-le-rapport)
+4. [Passer à l'étape suivante](#4-passer-à-létape-suivante)
 
-```
+---
+
+## 1. Installer et générer les données
+
+Prérequis : [uv](https://docs.astral.sh/uv/getting-started/installation/), 8 Go de RAM, macOS, Linux, WSL ou Windows.
+Toutes les commandes se lancent **depuis ce dossier** (`frugal-compliant-ai/`).
+
+```bash
 uv sync
+```
+
+```bash
 uv run python -m frugal.data_gen --scale 1
 ```
 
-**2. Lancer chaque étape** (la branche `main` contient la version finale) :
+Environ 1 minute, ~750 Mo dans `data/`. Machine modeste : `--scale 0.5`.
 
-| # | Commande | Ce que vous voyez | Durée |
-|---|---|---|---|
-| 1 | `uv run python -m frugal.sql "SELECT * FROM payments LIMIT 5"` | explorer les données avec DuckDB (et ce que coûte chaque requête) | 1 s |
-| 1 | `uv run python -m frugal.pipeline --version slow` | le pipeline de départ : temps, lignes lues, où part le temps | ~30 s |
-| 1 | `uv run python -m frugal.pipeline --version fast` | le pipeline optimisé : ~1000× plus rapide, même résultat | 1 s |
-| 1 | `uv run python -m frugal.pipeline --compare` | les deux résultats côte à côte, client par client | 1 s |
-| 2 | `uv run python -m frugal.model_select --baseline` | le modèle naïf : Gini 0,91, trop beau pour être vrai | 20 s |
-| 2 | `uv run python -m frugal.model_select` | la sélection honnête : fuite détectée, grille, modèle retenu, `MODEL_CARD.md` | 30 s |
-| 3 | `uv run pytest -m perf` | le garde-fou qualité + performance : tout est vert | 5 s |
-| 4a | `uv run python -m frugal.rag_eval` | l'assistant RAG : questions vagues vs précises, tokens | 5 s |
-| 4b | `uv run python agent_lab/measure_context.py` | le coût du contexte d'un agent de code | 1 s |
-| 5 | `uv run python -m frugal.report` | tous les chiffres pour la fiche, lus dans le journal des runs | 1 s |
+Ce que fabrique `data_gen` : les données fictives de toute la démo, identiques pour tout le monde (même graine aléatoire).
 
-**3. Casser volontairement le garde-fou** (étape 3) et le voir échouer :
+| Fichier | Contenu | Utilisé à l'étape |
+|---|---|---|
+| `data/customers`, `credits`, `payments` (`.csv` et `.parquet`) | 202 000 clients, 300 000 crédits, 5,6 millions d'échéances | 1 |
+| `data/scoring_features.parquet` | 300 000 dossiers × 80 variables, et la cible « défaut à 12 mois » | 2 |
+| `data/rag_docs/` | 41 procédures et fiches internes | 4a |
+| `data/manifest.json` | la description des données ; son empreinte devient la `data_version` notée dans chaque trace | toutes |
+
+Des défauts sont glissés exprès, comme dans de vraies données : clients en double, paiements orphelins, revenus
+manquants, une variable qui « triche », deux versions d'une même procédure. Les guides montrent où ils se cachent.
+
+> Message `warning: VIRTUAL_ENV=... does not match` : sans gravité, un autre environnement Python est actif.
+> Tapez `deactivate` pour le faire disparaître.
+
+---
+
+## 2. Dérouler une étape
+
+Chaque étape a son guide dans `steps/`. Tous suivent le même plan, une section par diapositive :
+
+| Section du guide | Ce qu'on y trouve |
+|---|---|
+| **1. Objectif** | ce que l'étape montre, en une phrase, et pourquoi c'est utile |
+| **2. Le code concerné** | les fichiers et l'extrait de code à montrer |
+| **3. Pas à pas** | chaque commande, sa sortie réelle, et ce qu'il faut y lire ; des snippets SQL pour regarder les données |
+| **4. Valider dans le rapport** | les lignes du rapport à vérifier et ce qu'elles prouvent |
+| **5. La plus-value frugale** | avant / après chiffré, les trois questions, le lien AI Act |
+| **6. À vous** | un exercice de 5 minutes, avec la réponse |
+
+| Étape | Guide | Question posée | Avant → après (mesuré) | Durée |
+|---|---|---|---|---|
+| 0 | [Cadrer](steps/step-0.md) | Qu'est-ce qui est « suffisant » ? | aucun seuil → seuils et budgets écrits | 10 min |
+| 1 | [Pipeline de données](steps/step-1.md) | Pourquoi ce script met 25 s ? | 25 s → 0,03 s ; 404 Mo → 20 Mo lus ; même résultat | 20 min |
+| 2 | [Modèle ML](steps/step-2.md) | Combien de données et de variables faut-il ? | 79 → 10 variables ; entraînement 3× plus court ; même Gini | 30 min |
+| 3 | [Garde-fou](steps/step-3.md) | Comment ne pas perdre le gain au prochain commit ? | aucun contrôle → 9 tests qui passent au rouge si on régresse | 15 min |
+| 4 | [RAG et agent de code](steps/step-4.md) | Combien coûte le contexte d'un LLM ? | RAG : 0 % → 92 % de bonnes réponses, tokens ÷ 2 ; agent : 27 000 → 430 tokens par tour | 35 min |
+| 5 | [Fiche finale](steps/step-5.md) | Peut-on tout justifier sur une page ? | `fiche.md` remplie avec les chiffres du journal | 10 min |
+
+**Explorer les données à tout moment.** L'outil `frugal.sql` lance une requête SQL avec DuckDB et affiche ensuite ce
+qu'elle a coûté (temps, lignes parcourues, Mo lus). `customers`, `credits` et `payments` sont déjà définies ; tout autre
+fichier (`.parquet`, `.csv`, `.jsonl`) s'interroge par son chemin.
+
+```bash
+uv run python -m frugal.sql "SELECT * FROM payments LIMIT 5"
+```
+
+Mettez la requête entre guillemets doubles et les textes SQL entre guillemets simples : cela marche partout.
+
+---
+
+## 3. Valider et comprendre le rapport
+
+Chaque commande de la démo ajoute une ligne au **journal des runs** (`trace/runs.jsonl`). Le rapport relit ce journal
+et affiche, pour chaque étape, l'avant / après et le respect des seuils :
+
+```bash
+uv run python -m frugal.report
+```
+
+### Lire un bloc du rapport
 
 ```
-# macOS, Linux, WSL
-FRUGAL_REGRESSION=apply uv run pytest -m perf     # code 50× plus lent, même résultat
-FRUGAL_REGRESSION=dedup uv run pytest -m perf     # code « simplifié », résultat faux
+1. Development - delay-summary pipeline                                  <- l'étape
+  before: 23.16 s, 6,073,739 rows read, 404 MB                           <- dernier run de la version de départ
+  after : 0.029 s, 303,946 rows read, 20 MB                              <- dernier run de la version frugale
+  gain  : 813x faster, 20x fewer rows read, same result: True            <- le gain, et la preuve que le résultat n'a pas changé
+  run step1_pipeline-20261112T183151673804 | code b48ae7a | data data-900324b1da   <- quel run, quel code, quelles données
+  validated by: NOT VALIDATED -> uv run python -m frugal.trace validate <run_id> --by "Name, role"   <- personne n'a encore validé
 ```
 
-```
-# Windows PowerShell
-$env:FRUGAL_REGRESSION="apply"; uv run pytest -m perf; Remove-Item Env:FRUGAL_REGRESSION
-```
+| Ce qu'on lit | Ce qu'il faut vérifier | Pourquoi |
+|---|---|---|
+| `before` / `after` / `gain` | le gain est réel **et** `same result: True` ou les lignes `[OK]` | une économie qui dégrade la qualité n'en est pas une |
+| `[OK]` / `[KO]` | chaque seuil de `requirements.yaml` est respecté | les seuils ont été fixés à l'étape 0, avant de mesurer |
+| `code` | la même version pour toutes les étapes | sinon les chiffres ne viennent pas du même code ; relancez l'étape |
+| `data` | la même `data_version` partout | sinon les chiffres ne portent pas sur les mêmes données |
+| `validated by` | un nom et un rôle | l'AI Act demande un contrôle humain : un run n'est validé que lorsqu'une personne l'a dit |
 
-**4. Valider un run comme le ferait un humain responsable** :
+Si une étape affiche `(no run logged yet)`, lancez ses commandes. Si les versions de code diffèrent d'une étape à l'autre,
+relancez les étapes concernées : le rapport prend toujours le dernier run de chaque étape.
 
-```
+### Ce que chaque bloc prouve en termes d'IA frugale
+
+| Bloc | Ressource économisée | Garantie de qualité affichée |
+|---|---|---|
+| 1. Pipeline | temps (×800), données lues (÷20) | `same result: True` : même sortie que la version de référence |
+| 2. Modèle | variables (79 → 10), temps d'entraînement (÷3) | `[OK]` Gini hors période ≥ 0,45, Brier ≤ 0,06 |
+| 3. Garde-fou | les régressions futures | `uv run pytest -m perf` vert |
+| 4a. RAG | tokens par bonne réponse (÷2,6) | taux de bon document et de faits clés ≥ 0,9 |
+| 4b. Agent | tokens de contexte par tour (÷60) | couverture des tâches 100 % |
+
+### Valider un run (contrôle humain)
+
+```bash
 uv run python -m frugal.trace list
+```
+
+```bash
 uv run python -m frugal.trace validate <run_id> --by "Prénom Nom, rôle"
 ```
 
-**Pour présenter la démo** : [steps/README.md](steps/README.md) donne le déroulé complet (objectif, résultat attendu et
-façon de visualiser le gain de chaque étape), puis un guide détaillé par étape : ce qu'on lance, ce qu'on voit, ce qu'on dit.
-Pour suivre l'atelier dans l'ordre : `git checkout step-0`, puis [steps/step-0.md](steps/step-0.md).
+La validation est elle-même une ligne du journal : on sait qui a validé quoi, et quand. Relancez `frugal.report` :
+la ligne `validated by` affiche le nom.
 
-## Objectif
+### Interroger le journal en SQL
 
-Imaginer une solution d'IA à la fois frugale et conforme. Elle comporte trois parties :
+Le journal est un fichier JSON Lines : DuckDB le lit directement.
 
-1. un **score de risque de défaut** (ML classique) ;
-2. un **assistant qui aide les conseillers à trouver les procédures internes** (RAG) ;
-3. le **code** des deux, développé avec un agent de code.
+```bash
+uv run python -m frugal.sql "SELECT step, count(*) AS n_runs, max(timestamp) AS last_run FROM read_json_auto('trace/runs.jsonl') GROUP BY step ORDER BY step"
+```
 
-Le conseiller garde la décision finale.
+```
+               step  n_runs                  last_run
+     step1_pipeline       8 2026-11-12 19:31:51+01:00
+     step2_baseline       2 2026-11-12 19:25:37+01:00
+        step2_model       6 2026-11-12 19:26:00+01:00
+step4_agent_context       3 2026-11-12 19:22:40+01:00
+          step4_rag       3 2026-11-12 19:22:37+01:00
+         validation       1 2026-11-12 17:42:40+01:00
+```
 
-## Ce qu'on attend de vous
+---
 
-- Suivre la démo sur votre machine, une étape à la fois.
-- **Prédire avant que la mesure s'affiche** : le formateur demande ce que vous attendez, puis lance la commande.
-- Faire le court exercice « À vous » de chaque étape (environ 5 minutes).
-- À la fin, remplir ensemble `fiche.md` : la fiche qui décrit la solution, son budget de ressources, son seuil de qualité et ses traces.
+## 4. Passer à l'étape suivante
 
-Vous n'êtes pas obligé de finir chaque étape. Si vous prenez du retard, passez au tag de l'étape suivante et continuez de là.
+Tout le code est déjà là : **il n'y a rien à changer, ni branche ni version**. Passer à l'étape suivante, c'est ouvrir
+le guide suivant (le lien « Étape suivante » est en bas de chaque guide). Chaque guide lance d'abord la version
+« avant », puis la version « après ».
 
-## Lien avec l'IA frugale
+Avant de passer, vérifiez trois choses :
 
-Définition de travail : l'IA frugale consiste à concevoir, construire et exploiter des systèmes d'IA avec le strict minimum de ressources nécessaires à l'usage visé (calcul, mémoire, données, tokens, matériel), sur tout le cycle de vie. La question n'est jamais « jusqu'où peut-on réduire le modèle ? » mais « combien ça coûte, par unité de valeur produite ? ».
+1. le bloc de l'étape apparaît dans `uv run python -m frugal.report`, avec le gain et `[OK]` ;
+2. vous savez répondre aux **trois questions** : quelle ressource a-t-on économisée ? Était-elle vraiment nécessaire ?
+   Qu'a-t-on risqué en échange ?
+3. si vous avez modifié `requirements.yaml` pendant un exercice, remettez la valeur d'origine (le guide l'indique).
 
-Dans cet atelier, les ressources sont mesurées par des indicateurs que l'équipe peut réellement observer : temps d'exécution, mémoire, lignes lues, tokens. L'énergie dépend de la puissance et de la durée : réduire le temps et le gaspillage réduit donc l'énergie. On raisonne sur l'énergie sans la mesurer, car l'équipe n'a pas accès aux serveurs GPU.
+**Avant une démo devant un public**, lancez une fois toutes les étapes dans l'ordre (1, 2, 4a, 4b), puis
+`frugal.report` : tous les blocs sont remplis avec la même version de code.
 
-| Étape | Gaspillage visé | Levier frugal |
-|---|---|---|
-| 1. Développement | Calculs et lectures inutiles | Profiler, puis optimiser à résultat identique |
-| 2. Modèle ML | Données, variables et complexité au-delà du besoin | Courbes d'apprentissage et règle « le modèle le plus simple à 1 point de Gini du meilleur » |
-| 3. Garde-fou | Gains perdus au commit suivant | Budgets de performance dans les tests et la CI |
-| 4a. RAG | Contexte trop large ou mal ciblé | Questions précises, filtres, moins de tokens |
-| 4b. Agent de code | Contexte répété à chaque conversation | Fichier de contexte court et versionné |
+---
 
-Après chaque étape, on pose les trois mêmes questions : quelle ressource a-t-on économisée ? Était-elle vraiment nécessaire ? Qu'a-t-on risqué en échange ?
+## Pour aller plus loin
 
-## Lien avec l'AI Act (lecture d'ingénieur)
+### Le contexte : IA frugale et AI Act
 
-Ceci n'est pas un avis juridique. Un score de crédit est probablement un système **à haut risque** (évaluation de la solvabilité de personnes physiques) ; l'assistant relève surtout de la transparence. La Conformité et le DPO doivent confirmer. Ce que l'on fait ici, c'est transformer des exigences en habitudes d'ingénierie :
+**IA frugale.** Concevoir, construire et exploiter un système d'IA avec le strict minimum de ressources nécessaires à
+l'usage visé (calcul, mémoire, données, tokens, matériel). La question n'est pas « jusqu'où réduire ? » mais
+« combien ça coûte par unité de valeur produite ? ». On mesure ce que l'équipe peut observer : temps, mémoire, lignes
+lues, tokens. L'énergie dépend de la puissance et de la durée : réduire le temps et le gaspillage réduit l'énergie.
 
-- journaliser chaque run (version des données, modèle, paramètres, métriques, qui a validé) ;
-- documenter le modèle (`MODEL_CARD.md`) ;
+**AI Act (lecture d'ingénieur, pas un avis juridique).** Un score de crédit est probablement un système **à haut risque**
+(solvabilité de personnes physiques) ; l'assistant relève surtout de la transparence. La Conformité et le DPO doivent
+confirmer. On transforme les exigences en habitudes d'ingénierie :
+
+- journaliser chaque run (données, code, modèle, paramètres, métriques, qui a validé) ;
+- documenter le modèle (`MODEL_CARD.md`, générée à l'étape 2) ;
 - garder un humain dans la décision ;
 - pouvoir expliquer une réponse après coup (question, sources, versions des documents).
 
-## Programme
+### Casser volontairement le garde-fou (étape 3)
 
-| Étape | Durée | Contenu | Guide |
-|---|---|---|---|
-| 0 | 10 min | Cadrer le cas, classer les composants, fixer les seuils | [step-0.md](steps/step-0.md) |
-| 1 | 20 min | Développement optimisé du pipeline de données | [step-1.md](steps/step-1.md) |
-| 2 | 30 min | Choisir le modèle ML selon le coût et la qualité | [step-2.md](steps/step-2.md) |
-| 3 | 15 min | Évaluer et ajouter un garde-fou de performance | [step-3.md](steps/step-3.md) |
-| 4 | 35 min | Optimiser le contexte d'un RAG et d'un agent de code | [step-4.md](steps/step-4.md) |
-| 5 | 10 min | Remplir la fiche « frugal et conforme » | [step-5.md](steps/step-5.md) |
+```bash
+FRUGAL_REGRESSION=apply uv run pytest -m perf
+```
 
-## Détails pratiques
+```bash
+FRUGAL_REGRESSION=dedup uv run pytest -m perf
+```
 
-**Changer d'étape.** Chaque étape commence à un tag git : `git checkout step-<n>`. Si git refuse parce que vous avez modifié un fichier (par exemple `requirements.yaml`) : `git stash`, puis `git checkout step-<n>`. Les données, le journal des runs et les résultats ne sont pas versionnés : ils survivent au changement de tag. Pour revenir à la version finale : `git checkout main`.
+Windows PowerShell : `$env:FRUGAL_REGRESSION="apply"; uv run pytest -m perf; Remove-Item Env:FRUGAL_REGRESSION`.
 
-**Données.** La génération prend environ 10 s et 2 Go de RAM (`data/`, ~750 Mo sur disque). Machine plus modeste : `--scale 0.5`.
+### Serveur RAG et LLM interne
 
-**Serveur RAG.** `uv run python -m frugal.rag_eval` démarre seul le serveur RAG local en arrière-plan. Pour le voir tourner, lancez-le dans un autre terminal : `uv run python -m frugal.blackbox_rag`.
+`frugal.rag_eval` démarre seul un serveur RAG local. Pour le voir tourner, lancez-le dans un autre terminal :
+`uv run python -m frugal.blackbox_rag`.
 
-**LLM interne.** Par défaut, un simulateur hors ligne (« stub ») répond : il est déterministe et estime les tokens (caractères / 4). Pour utiliser le LLM interne, lancez d'abord `uv sync --extra live`, puis définissez ces variables, par exemple dans un fichier `.env` utilisé avec `uv run --env-file .env ...` :
+Par défaut, un simulateur hors ligne (« stub ») joue le rôle du LLM : il est déterministe et estime les tokens
+(caractères / 4). Pour brancher le LLM interne : `uv sync --extra live`, puis définissez ces variables (par exemple dans
+un fichier `.env` utilisé avec `uv run --env-file .env ...`) :
 
 ```
 LLM_MODE=live
@@ -126,30 +221,19 @@ LLM_MODEL=<nom du modèle>
 LLM_API_KEY=<clé>
 ```
 
-## Plan du dépôt
+### Plan du dépôt
 
 | Chemin | Rôle |
 |---|---|
-| `requirements.yaml` | Seuils de qualité, budgets, champs de trace |
-| `src/frugal/` | Générateur de données, pipeline, sélection de modèle, aides de mesure et de trace, client LLM, RAG boîte noire |
-| `steps/` | Déroulé de la démo (`steps/README.md`) et un guide par étape : objectif, démo pas à pas, résultat attendu, visualisation du gain, « À vous » |
-| `agent_lab/` | Tâches de code et variantes de contexte pour l'étape 4b |
-| `AGENTS.md` | Fichier de contexte court et versionné pour les agents de code (écrit à l'étape 4b) |
-| `MODEL_CARD.md` | Documentation du modèle, générée par l'étape 2 à partir du run (non versionnée ; conservée comme artefact de CI) |
-| `tests/` | Garde-fous de qualité et de performance |
-| `.gitlab-ci.yml` | Job de CI qui lance le garde-fou |
-| `trace/runs.jsonl` | Journal des runs, créé au fil de l'atelier |
-| `trace/rag_answers.jsonl` | Chaque réponse de l'assistant avec ses sources et les versions des documents |
-| `results/` | Sorties des runs (grille de sélection, grille RAG, modèle sauvegardé) |
-| `fiche.md` | La fiche finale, remplie ensemble |
-
-## Tags des étapes
-
-| Tag | Contenu |
-|---|---|
-| `step-0` | Socle, générateur de données, seuils vides, pipeline lent |
-| `step-1` | Seuils convenus à l'étape 0 |
-| `step-2` | Pipeline optimisé ; point de départ de la sélection de modèle (`--baseline` seulement) |
-| `step-3` | Sélection honnête du modèle et génération de la model card |
-| `step-4` | Garde-fou (`tests/`, CI) ; évaluation du RAG ; `agent_lab/` sans `AGENTS.md` |
-| `step-5` | `AGENTS.md`, garde-fous RAG et contexte, `frugal.report` |
+| `requirements.yaml` | le contrat : seuils de qualité, budgets de ressources, champs de trace ; lu par le code et les tests |
+| `src/frugal/` | générateur de données, pipeline, sélection de modèle, mesure, trace, rapport, outil SQL, RAG |
+| `steps/` | un guide par étape |
+| `tests/` | garde-fous de qualité et de performance (`uv run pytest -m perf`) |
+| `.gitlab-ci.yml` | le job de CI qui lance le garde-fou |
+| `agent_lab/` | tâches et variantes de contexte pour l'agent de code (étape 4b) |
+| `AGENTS.md` | fichier de contexte court et versionné pour les agents de code |
+| `fiche.md` | la fiche finale, remplie ensemble à l'étape 5 |
+| `trace/runs.jsonl` | journal des runs (créé au fil de la démo) |
+| `trace/rag_answers.jsonl` | chaque réponse de l'assistant, avec ses sources et les versions des documents |
+| `results/` | sorties des runs : résumés du pipeline, grille de sélection, modèle, grille RAG |
+| `MODEL_CARD.md` | documentation du modèle, générée par l'étape 2 |
