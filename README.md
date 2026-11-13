@@ -74,6 +74,7 @@ Chaque étape a son guide dans `steps/`. Tous suivent le même plan, une section
 | 2 | [Modèle ML](steps/step-2.md) | Combien de données et de variables faut-il ? | 79 → 10 variables ; entraînement 3× plus court ; même Gini | 30 min |
 | 3 | [Garde-fou](steps/step-3.md) | Comment ne pas perdre le gain au prochain commit ? | aucun contrôle → 9 tests qui passent au rouge si on régresse | 15 min |
 | 4 | [RAG et agent de code](steps/step-4.md) | Combien coûte le contexte d'un LLM ? | RAG : 0 % → 92 % de bonnes réponses, tokens ÷ 2 ; agent : 27 000 → 430 tokens par tour | 35 min |
+| – | [Synthèse](steps/synthese.md) | Qu'a-t-on économisé, avec quel levier ? | un tableau par étape : gaspillage, levier, pourquoi, gain | 5 min |
 | 5 | [Fiche finale](steps/step-5.md) | Peut-on tout justifier sur une page ? | `fiche.md` remplie avec les chiffres du journal | 10 min |
 
 **Explorer les données à tout moment.** L'outil `frugal.sql` lance une requête SQL avec DuckDB et affiche ensuite ce
@@ -232,7 +233,7 @@ LLM_API_KEY=<clé>
 |---|---|
 | `requirements.yaml` | le contrat : seuils de qualité, budgets de ressources, champs de trace ; lu par le code et les tests |
 | `src/frugal/` | générateur de données, pipeline, sélection de modèle, mesure, trace, rapport, outil SQL, RAG |
-| `steps/` | un guide par étape, le glossaire (`glossaire.md`) et le dictionnaire des données (`donnees.md`) |
+| `steps/` | un guide par étape, la synthèse des leviers (`synthese.md`), le glossaire (`glossaire.md`) et le dictionnaire des données (`donnees.md`) |
 | `tests/` | garde-fous de qualité et de performance (`uv run pytest -m perf`) |
 | `.gitlab-ci.yml` | le job de CI qui lance le garde-fou |
 | `agent_lab/` | tâches et variantes de contexte pour l'agent de code (étape 4b) |

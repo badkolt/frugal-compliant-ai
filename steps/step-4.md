@@ -349,4 +349,4 @@ traces. Le cache de prompt réduit le prix d'un contexte répété, mais pas la 
 
 ---
 
-**Étape précédente :** [Étape 3 – Le garde-fou](step-3.md) · **Étape suivante →** [Étape 5 – La fiche finale](step-5.md)
+**Étape précédente :** [Étape 3 – Le garde-fou](step-3.md) · **Étape suivante →** [Synthèse des leviers frugaux](synthese.md), puis [Étape 5 – La fiche finale](step-5.md)

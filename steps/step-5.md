@@ -139,6 +139,8 @@ La fiche est complète quand :
 
 ## 5. La plus-value frugale, sur toute la démo
 
+Le détail, levier par levier, est dans la [synthèse](synthese.md).
+
 | Étape | Ressource économisée | Était-elle nécessaire ? | Risque, et sa parade |
 |---|---|---|---|
 | 1. Pipeline | temps ×1 000, données lues ÷ 20 | non : 17 milliards de lignes parcourues pour 3 000 clients | changer une règle métier → comparaison à une référence |
@@ -161,4 +163,4 @@ minimal d'un système probablement à haut risque : usage prévu, données, perf
 
 ---
 
-**Étape précédente :** [Étape 4 – RAG et agent de code](step-4.md) · **Retour :** [README](../README.md)
+**Étape précédente :** [Synthèse des leviers frugaux](synthese.md) · **Retour :** [README](../README.md)
