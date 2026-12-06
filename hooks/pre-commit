@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Step 3 guard at every commit: the local stand-in for a CI job.
+# Install once per clone:   git config core.hooksPath hooks
+# Skip once (and say why):  git commit --no-verify
+set -u
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+if command -v uv >/dev/null 2>&1; then
+    run=(uv run python)
+elif [ -x .venv/bin/python ]; then
+    run=(.venv/bin/python)
+else
+    run=(python3)
+fi
+
+echo "pre-commit: quality and performance guard (pytest -m perf)..."
+if ! "${run[@]}" -m pytest -m perf -q; then
+    echo
+    echo "Commit blocked: the guard failed (slower, heavier or wrong)."
+    echo "Fix the code, or discuss the budget in requirements.yaml. Never delete a failing test."
+    exit 1
+fi

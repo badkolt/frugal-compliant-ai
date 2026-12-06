@@ -6,7 +6,8 @@ crédit fictif, **Acme Crédit**, et on montre à chaque étape qu'un choix tech
 - **frugal** : le même résultat (ou un résultat suffisant) avec moins de ressources : temps, données lues, variables, tokens ;
 - **prêt pour l'AI Act** : chaque run est mesuré, tracé et documenté dès le départ.
 
-Toutes les données sont synthétiques. Rien ne quitte votre machine.
+Toutes les données sont synthétiques. Rien ne quitte votre machine, sauf les questions envoyées au LLM si vous
+branchez un vrai modèle (étape 4a).
 
 **Comment suivre la démo, en quatre temps :**
 
@@ -22,8 +23,11 @@ Toutes les données sont synthétiques. Rien ne quitte votre machine.
 
 ## 1. Installer et générer les données
 
-Prérequis : [uv](https://docs.astral.sh/uv/getting-started/installation/), 8 Go de RAM, macOS, Linux, WSL ou Windows.
+Prérequis : Python 3.11 ou plus, un terminal bash (Linux, macOS, WSL, terminal JupyterHub), 2 Go de RAM libres et
+1 Go de disque. Aucune base de données ni service à installer : le SQL passe par SQLite, inclus dans Python.
 Toutes les commandes se lancent **depuis ce dossier** (`frugal-compliant-ai/`).
+
+**Avec [uv](https://docs.astral.sh/uv/getting-started/installation/)** (recommandé) :
 
 ```bash
 uv sync
@@ -33,13 +37,39 @@ uv sync
 uv run python -m frugal.data_gen --scale 1
 ```
 
-Environ 1 minute, ~750 Mo dans `data/`. Machine modeste : `--scale 0.5`.
+**Sans uv**, avec `venv` et `pip` (fournis avec Python) :
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+source .venv/bin/activate
+```
+
+```bash
+pip install -r requirements.txt
+```
+
+```bash
+export PYTHONPATH="$PWD/src"
+```
+
+```bash
+python -m frugal.data_gen --scale 1
+```
+
+Ensuite, partout dans les guides, **retirez `uv run`** devant les commandes (`uv run python -m frugal.report` devient
+`python -m frugal.report`). À chaque nouveau terminal : `source .venv/bin/activate` et `export PYTHONPATH="$PWD/src"`.
+
+Environ 10 secondes, 1,5 Go de RAM au pic, ~900 Mo dans `data/`. Machine ou espace disque modeste : `--scale 0.5`.
 
 Ce que fabrique `data_gen` : les données fictives de toute la démo, identiques pour tout le monde (même graine aléatoire).
 
 | Fichier | Contenu | Utilisé à l'étape |
 |---|---|---|
 | `data/customers`, `credits`, `payments` (`.csv` et `.parquet`) | 202 000 clients, 300 000 crédits, 5,6 millions d'échéances | 1 |
+| `data/frugal.sqlite` | les trois mêmes tables dans une base SQLite, indexée sur les clés de jointure (pour `frugal.sql`) | 1 |
 | `data/scoring_features.parquet` | 300 000 dossiers × 80 variables, et la cible « défaut à 12 mois » | 2 |
 | `data/rag_docs/` | 40 procédures, fiches produit et FAQ internes | 4a |
 | `data/manifest.json` | la description des données ; son empreinte devient la `data_version` notée dans chaque trace | toutes |
@@ -70,16 +100,18 @@ Chaque étape a son guide dans `steps/`. Tous suivent le même plan, une section
 | Étape | Guide | Question posée | Avant → après (mesuré) | Durée |
 |---|---|---|---|---|
 | 0 | [Cadrer](steps/step-0.md) | Qu'est-ce qui est « suffisant » ? | aucun seuil → seuils et budgets écrits | 10 min |
-| 1 | [Pipeline de données](steps/step-1.md) | Pourquoi ce script met 25 s ? | 25 s → 0,03 s ; 404 Mo → 20 Mo lus ; même résultat | 20 min |
+| 1 | [Pipeline de données](steps/step-1.md) | Pourquoi ce script met 28 s ? | 28 s → 0,03 s ; 6,1 M → 0,1 M lignes lues ; même résultat | 20 min |
 | 2 | [Modèle ML](steps/step-2.md) | Combien de données et de variables faut-il ? | 79 → 10 variables ; entraînement 3× plus court ; même Gini | 30 min |
 | 3 | [Garde-fou](steps/step-3.md) | Comment ne pas perdre le gain au prochain commit ? | aucun contrôle → 9 tests qui passent au rouge si on régresse | 15 min |
-| 4 | [RAG et agent de code](steps/step-4.md) | Combien coûte le contexte d'un LLM ? | RAG : 0 % → 92 % de bonnes réponses, tokens ÷ 2 ; agent : 27 000 → 430 tokens par tour | 35 min |
+| 4 | [RAG et agent de code](steps/step-4.md) | Combien coûte le contexte d'un LLM ? | RAG : 0 % → 92 % de bonnes réponses, tokens ÷ 2 ; agent : 33 000 → 430 tokens par tour | 35 min |
 | – | [Synthèse](steps/synthese.md) | Qu'a-t-on économisé, avec quel levier ? | un tableau par étape : gaspillage, levier, pourquoi, gain | 5 min |
 | 5 | [Fiche finale](steps/step-5.md) | Peut-on tout justifier sur une page ? | `fiche.md` remplie avec les chiffres du journal | 10 min |
 
-**Explorer les données à tout moment.** L'outil `frugal.sql` lance une requête SQL avec DuckDB et affiche ensuite ce
-qu'elle a coûté (temps, lignes parcourues, Mo lus). `customers`, `credits` et `payments` sont déjà définies ; tout autre
-fichier (`.parquet`, `.csv`, `.jsonl`) s'interroge par son chemin.
+**Explorer les données à tout moment.** L'outil `frugal.sql` lance une requête SQL avec SQLite et affiche ensuite ce
+qu'elle a coûté (temps, lignes renvoyées) et son plan d'exécution (`SCAN` : toute la table est parcourue ;
+`SEARCH ... USING INDEX` : seules les lignes utiles sont lues). Tables disponibles : `customers`, `credits`,
+`payments`, `scoring_features`, et les sorties de la démo `runs`, `rag_answers`, `model_selection`, `rag_grid`
+(voir le [dictionnaire des données](steps/donnees.md)). Les dates sont du texte `AAAA-MM-JJ`.
 
 ```bash
 uv run python -m frugal.sql "SELECT * FROM payments LIMIT 5"
@@ -102,9 +134,9 @@ uv run python -m frugal.report
 
 ```
 1. Development - delay-summary pipeline                                  <- l'étape
-  before: 23.16 s, 6,073,739 rows read, 404 MB                           <- dernier run de la version de départ
-  after : 0.029 s, 303,946 rows read, 20 MB                              <- dernier run de la version frugale
-  gain  : 813x faster, 20x fewer rows read, same result: True            <- le gain, et la preuve que le résultat n'a pas changé
+  before: 27.98 s, 6,073,739 rows read, 304 MB                           <- dernier run de la version de départ
+  after : 0.030 s, 105,927 rows read, 22 MB                              <- dernier run de la version frugale
+  gain  : 933x faster, 57x fewer rows read, same result: True            <- le gain, et la preuve que le résultat n'a pas changé
   run step1_pipeline-20261112T183151673804 | code b48ae7a | data data-900324b1da   <- quel run, quel code, quelles données
   validated by: NOT VALIDATED -> uv run python -m frugal.trace validate <run_id> --by "Name, role"   <- personne n'a encore validé
 ```
@@ -124,11 +156,11 @@ relancez les étapes concernées : le rapport prend toujours le dernier run de c
 
 | Bloc | Ressource économisée | Garantie de qualité affichée |
 |---|---|---|
-| 1. Pipeline | temps (×800), données lues (÷20) | `same result: True` : même sortie que la version de référence |
+| 1. Pipeline | temps (×900), lignes lues (÷57) | `same result: True` : même sortie que la version de référence |
 | 2. Modèle | variables (79 → 10), temps d'entraînement (÷3) | `[OK]` Gini hors période ≥ 0,45, Brier ≤ 0,06 |
 | 3. Garde-fou | les régressions futures | `uv run pytest -m perf` vert |
 | 4a. RAG | tokens par bonne réponse (÷2,6) | taux de bon document et de faits clés ≥ 0,9 |
-| 4b. Agent | tokens de contexte par tour (÷60) | couverture des tâches 100 % |
+| 4b. Agent | tokens de contexte par tour (÷80) | couverture des tâches 100 % |
 
 ### Valider un run (contrôle humain)
 
@@ -145,20 +177,20 @@ la ligne `validated by` affiche le nom.
 
 ### Interroger le journal en SQL
 
-Le journal est un fichier JSON Lines : DuckDB le lit directement.
+Le journal est un fichier JSON Lines : `frugal.sql` le charge dans la table `runs`.
 
 ```bash
-uv run python -m frugal.sql "SELECT step, count(*) AS n_runs, max(timestamp) AS last_run FROM read_json_auto('trace/runs.jsonl') GROUP BY step ORDER BY step"
+uv run python -m frugal.sql "SELECT step, count(*) AS n_runs, max(timestamp) AS last_run FROM runs GROUP BY step ORDER BY step"
 ```
 
 ```
                step  n_runs                  last_run
-     step1_pipeline       8 2026-11-12 19:31:51+01:00
-     step2_baseline       2 2026-11-12 19:25:37+01:00
-        step2_model       6 2026-11-12 19:26:00+01:00
-step4_agent_context       3 2026-11-12 19:22:40+01:00
-          step4_rag       3 2026-11-12 19:22:37+01:00
-         validation       1 2026-11-12 17:42:40+01:00
+     step1_pipeline       8 2026-11-12T18:31:51+00:00
+     step2_baseline       2 2026-11-12T18:25:37+00:00
+        step2_model       6 2026-11-12T18:26:00+00:00
+step4_agent_context       3 2026-11-12T18:22:40+00:00
+          step4_rag       3 2026-11-12T18:22:37+00:00
+         validation       1 2026-11-12T16:42:40+00:00
 ```
 
 ---
@@ -209,7 +241,17 @@ FRUGAL_REGRESSION=apply uv run pytest -m perf
 FRUGAL_REGRESSION=dedup uv run pytest -m perf
 ```
 
-Windows PowerShell : `$env:FRUGAL_REGRESSION="apply"; uv run pytest -m perf; Remove-Item Env:FRUGAL_REGRESSION`.
+### Le garde-fou à chaque commit (hook Git)
+
+Le garde-fou se lance tout seul avant chaque commit, sans serveur d'intégration continue. À activer une fois par copie
+du dépôt :
+
+```bash
+git config core.hooksPath hooks
+```
+
+Un commit qui rend le code plus lent, plus gourmand ou faux est alors refusé (`hooks/pre-commit`). Le fichier
+`.gitlab-ci.yml` contient le même contrôle sous forme de job de CI, à transmettre à l'équipe qui administre la CI.
 
 ### Serveur RAG et LLM interne
 
@@ -217,15 +259,24 @@ Windows PowerShell : `$env:FRUGAL_REGRESSION="apply"; uv run pytest -m perf; Rem
 `uv run python -m frugal.blackbox_rag`.
 
 Par défaut, un simulateur hors ligne (« stub ») joue le rôle du LLM : il est déterministe et estime les tokens
-(caractères / 4). Pour brancher le LLM interne : `uv sync --extra live`, puis définissez ces variables (par exemple dans
-un fichier `.env` utilisé avec `uv run --env-file .env ...`) :
+(caractères / 4). Pour brancher un vrai LLM (toute API compatible OpenAI), copiez `.env.example` en `.env`, remplissez-le,
+puis lancez les commandes avec `uv run --env-file .env ...` (sans uv : `set -a; source .env; set +a`) :
 
 ```
 LLM_MODE=live
-LLM_BASE_URL=<point d'accès interne>
+LLM_BASE_URL=<point d'accès>
 LLM_MODEL=<nom du modèle>
 LLM_API_KEY=<clé>
+LLM_MAX_RPM=<appels par minute autorisés pour ce poste>
 ```
+
+Aucun paquet supplémentaire. `LLM_MAX_RPM` espace les appels pour rester sous la limite de l'API ; si l'API répond
+quand même « trop de requêtes » (429), le client attend et réessaie, jusqu'à 5 fois. Avec une clé partagée, divisez la
+limite par le nombre de participants.
+
+**Documents pour un RAG interne.** Pour charger le corpus fictif dans un autre RAG :
+`uv run python -m frugal.rag_corpus --out export_rag --format md txt html jsonl` (un ou plusieurs formats).
+Le dossier contient aussi `metadata.csv` et un `LISEZMOI.txt` qui dit ce que l'ingestion doit conserver.
 
 ### Plan du dépôt
 
@@ -235,7 +286,10 @@ LLM_API_KEY=<clé>
 | `src/frugal/` | générateur de données, pipeline, sélection de modèle, mesure, trace, rapport, outil SQL, RAG |
 | `steps/` | un guide par étape, la synthèse des leviers (`synthese.md`), le glossaire (`glossaire.md`) et le dictionnaire des données (`donnees.md`) |
 | `tests/` | garde-fous de qualité et de performance (`uv run pytest -m perf`) |
-| `.gitlab-ci.yml` | le job de CI qui lance le garde-fou |
+| `hooks/pre-commit` | le garde-fou lancé avant chaque commit (`git config core.hooksPath hooks`) |
+| `.gitlab-ci.yml` | le même garde-fou en job de CI, pour une équipe qui administre une CI |
+| `requirements.txt` | les paquets, versions figées, pour une installation sans uv |
+| `.env.example` | modèle de configuration du LLM (interne, ou Groq pour l'animateur) |
 | `agent_lab/` | tâches et variantes de contexte pour l'agent de code (étape 4b) |
 | `AGENTS.md` | fichier de contexte court et versionné pour les agents de code |
 | `fiche.md` | la fiche finale, remplie ensemble à l'étape 5 |

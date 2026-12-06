@@ -15,7 +15,7 @@
 | 2. Modèle | variables 79 → 10, entraînement ÷ 3 | le modèle le plus simple qui suffit | Gini hors période ≥ 0,45 |
 | 3. Garde-fou | les régressions futures | budgets testés à chaque commit | 13 tests verts |
 | 4a. RAG | tokens par bonne réponse ÷ 2,6 | questions précises, filtres, 3 sources | bon document et faits clés ≥ 90 % |
-| 4b. Agent | tokens de contexte ÷ 60 | fichier de contexte court et versionné | couverture des tâches 100 % |
+| 4b. Agent | tokens de contexte ÷ 80 | fichier de contexte court et versionné | couverture des tâches 100 % |
 
 ---
 
@@ -78,7 +78,7 @@
 
 | Gaspillage | Levier | Pourquoi ça marche | Gain |
 |---|---|---|---|
-| **Coller tout le dépôt** : ~27 000 tokens renvoyés **à chaque tour** | **`AGENTS.md` court** (~430 tokens) | le contexte est renvoyé à chaque tour de chaque conversation : un token économisé l'est des centaines de fois | ~25 M → ~0,4 M tokens par semaine (÷ 60) |
+| **Coller tout le dépôt** : ~33 000 tokens renvoyés **à chaque tour**, et une règle d'équipe manque quand même | **`AGENTS.md` court** (~430 tokens) | le contexte est renvoyé à chaque tour de chaque conversation : un token économisé l'est des centaines de fois | ~30 M → ~0,4 M tokens par semaine (÷ 80) |
 | **Long fichier écrit à la main** : 4× plus cher, et il oublie les règles clés | que des faits, versionnés et testés | couverture à 100 % avec moins de texte | moins cher **et** plus juste |
 
 ---

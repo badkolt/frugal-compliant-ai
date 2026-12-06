@@ -51,14 +51,16 @@ def pick_simplest(res, tolerance):                         # tolerance = quality
 Le découpage hors période : mois 1 à 19 pour apprendre, mois 20 à 24 pour tester.
 
 ```bash
-uv run python -m frugal.sql "SELECT snapshot_month <= 19 AS train, count(*) AS n_rows, round(avg(default_12m), 4) AS default_rate FROM 'data/scoring_features.parquet' GROUP BY ALL ORDER BY train DESC"
+uv run python -m frugal.sql "SELECT snapshot_month <= 19 AS train, count(*) AS n_rows, round(avg(default_12m), 4) AS default_rate FROM scoring_features GROUP BY train ORDER BY train DESC"
 ```
 
 ```
  train  n_rows  default_rate
-  True  237649        0.0582
- False   62351        0.0650
+     1  237649        0.0582
+     0   62351        0.0650
 ```
+
+(`train` = 1 : mois d'apprentissage. `frugal.sql` n'a chargé que les 2 colonnes nommées dans la requête, sur 82.)
 
 **À lire :** environ 6 % de défauts, un peu plus sur les mois récents. Un modèle testé sur des mois tirés au hasard ne
 verrait pas cette dérive ; le test hors période, si.
@@ -66,7 +68,7 @@ verrait pas cette dérive ; le test hors période, si.
 La variable qui triche, vue en SQL :
 
 ```bash
-uv run python -m frugal.sql "SELECT default_12m, round(avg(collections_flag_days), 1) AS avg_collections_days, round(avg(n_late_payments_12m), 2) AS avg_late_12m FROM 'data/scoring_features.parquet' GROUP BY default_12m ORDER BY default_12m"
+uv run python -m frugal.sql "SELECT default_12m, round(avg(collections_flag_days), 1) AS avg_collections_days, round(avg(n_late_payments_12m), 2) AS avg_late_12m FROM scoring_features GROUP BY default_12m ORDER BY default_12m"
 ```
 
 ```
@@ -146,7 +148,7 @@ Toutes les configurations testées sont dans `results/model_selection.csv`. Le m
 sur toutes les lignes :
 
 ```bash
-uv run python -m frugal.sql "SELECT model, n_features, round(max(gini), 3) AS best_gini, round(min(fit_s), 3) AS fit_s FROM 'results/model_selection.csv' WHERE n_rows > 200000 AND config <> 'oot_with_leak' GROUP BY ALL ORDER BY model, n_features"
+uv run python -m frugal.sql "SELECT model, n_features, round(max(gini), 3) AS best_gini, round(min(fit_s), 3) AS fit_s FROM model_selection WHERE n_rows > 200000 AND config <> 'oot_with_leak' GROUP BY model, n_features ORDER BY model, n_features"
 ```
 
 ```

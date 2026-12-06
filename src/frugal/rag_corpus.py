@@ -205,3 +205,88 @@ def write_corpus(out: Path) -> int:
     public = [{k: v for k, v in q.items() if k != "trap"} for q in GOLDEN]   # trap labels: trainer only
     (out / "golden_questions.json").write_text(json.dumps(public, ensure_ascii=False, indent=2), encoding="utf-8")
     return len(DOCS)
+
+
+# --------------------------------------------------------------------------- export for an internal RAG
+EXPORT_FORMATS = ("md", "txt", "html", "jsonl")
+EXPORT_README = """Corpus fictif « Acme Crédit » - {n} documents (données synthétiques, aucune donnée réelle)
+
+Généré par : python -m frugal.rag_corpus --out <dossier> --format {formats}
+
+Contenu
+- un fichier par document ({formats_files}) ; docs.jsonl : un document par ligne, si demandé ;
+- metadata.csv : doc_id, title, doc_type, updated, file pour chaque document.
+
+Ce que l'ingestion doit conserver (sinon l'exercice de l'étape 4a ne peut pas être évalué)
+1. doc_id : l'identifiant, renvoyé avec chaque source. Le taux de succès compare les doc_id
+   renvoyés aux doc_id attendus.
+2. doc_type (procedure, fiche_produit, ...) et updated (date AAAA-MM-JJ) : des métadonnées
+   filtrables. L'exercice compare une question sans filtre et une question filtrée par type
+   ou par date de mise à jour.
+3. le texte tel quel : ne pas résumer ni réécrire les documents. Le découpage en passages
+   est celui de votre RAG.
+
+Ce que l'API doit permettre pour l'exercice
+- envoyer une question, avec des filtres sur doc_type et updated, et un nombre de passages (top_k) ;
+- recevoir la réponse, les sources (doc_id + texte du passage) et le nombre de tokens consommés.
+"""
+
+
+def _html(title: str, body: str, doc_id: str, doc_type: str, updated: str) -> str:
+    from html import escape
+    return (f'<!DOCTYPE html>\n<html lang="fr"><head><meta charset="utf-8"><title>{escape(title)}</title>\n'
+            f'<meta name="doc_id" content="{doc_id}"><meta name="doc_type" content="{doc_type}">'
+            f'<meta name="updated" content="{updated}"></head>\n'
+            f"<body><h1>{escape(title)}</h1>\n<p>{escape(body)}</p></body></html>\n")
+
+
+def export_corpus(out: Path, formats: tuple[str, ...] = ("md",)) -> int:
+    """Write the documents in the formats an internal RAG ingests, with their metadata."""
+    import csv
+
+    out.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for doc_id, title, doc_type, updated, body in DOCS:
+        meta = {"doc_id": doc_id, "title": title, "doc_type": doc_type, "updated": updated}
+        files = []
+        if "md" in formats:
+            (out / f"{doc_id}.md").write_text(
+                f"---\ndoc_id: {doc_id}\ntitle: {title}\ndoc_type: {doc_type}\nupdated: {updated}\n---\n"
+                f"# {title}\n\n{body}\n", encoding="utf-8")
+            files.append(f"{doc_id}.md")
+        if "txt" in formats:
+            (out / f"{doc_id}.txt").write_text(f"{title}\n\n{body}\n", encoding="utf-8")
+            files.append(f"{doc_id}.txt")
+        if "html" in formats:
+            (out / f"{doc_id}.html").write_text(_html(title, body, doc_id, doc_type, updated), encoding="utf-8")
+            files.append(f"{doc_id}.html")
+        rows.append({**meta, "file": ";".join(files), "text": body})
+    with (out / "metadata.csv").open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=["doc_id", "title", "doc_type", "updated", "file"])
+        writer.writeheader()
+        writer.writerows({k: r[k] for k in writer.fieldnames} for r in rows)
+    if "jsonl" in formats:
+        (out / "docs.jsonl").write_text(
+            "".join(json.dumps({k: r[k] for k in ("doc_id", "title", "doc_type", "updated", "text")},
+                               ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    files_formats = [f for f in formats if f != "jsonl"] or ["aucun"]
+    (out / "LISEZMOI.txt").write_text(EXPORT_README.format(
+        n=len(DOCS), formats=" ".join(formats), formats_files=", ".join(f".{f}" for f in files_formats)),
+        encoding="utf-8")
+    return len(DOCS)
+
+
+def main(argv: list[str] | None = None) -> None:
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Export the fictional procedure corpus for an internal RAG")
+    ap.add_argument("--out", type=Path, default=Path("export_rag"))
+    ap.add_argument("--format", nargs="+", choices=EXPORT_FORMATS, default=["md"],
+                    help="one or more of: " + ", ".join(EXPORT_FORMATS))
+    args = ap.parse_args(argv)
+    n = export_corpus(args.out, tuple(args.format))
+    print(f"{n} documents -> {args.out}/ ({', '.join(args.format)}) + metadata.csv + LISEZMOI.txt")
+
+
+if __name__ == "__main__":
+    main()

@@ -2,9 +2,15 @@
 
 Environment:
     LLM_MODE      live | stub (default stub)
-    LLM_BASE_URL  e.g. https://llm.internal/v1   (live only)
+    LLM_BASE_URL  e.g. https://llm.internal/v1   (live only; any OpenAI-compatible endpoint)
     LLM_MODEL     model name                      (live only)
     LLM_API_KEY   bearer token                    (live only)
+    LLM_MAX_RPM   calls per minute this process may send (live only, default: no limit).
+                  Shared quota: divide it by the number of participants using the same key.
+
+Live mode uses the standard library only (no extra package). It respects the endpoint's
+rate limit twice: it spaces its own calls (LLM_MAX_RPM) and, on HTTP 429 or 503, it waits
+(``Retry-After`` if given, else 2, 4, 8... s) and tries again, at most 5 times.
 
 The STUB is deterministic and offline. It exists to rehearse the demo without the
 internal API, NOT to predict the real model's quality:
@@ -17,9 +23,13 @@ Every response says which mode produced it (``meta["mode"]``): keep it in the tr
 
 from __future__ import annotations
 
+import json
 import os
 import re
+import threading
 import time
+import urllib.error
+import urllib.request
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -50,9 +60,40 @@ def chat(messages: list[dict[str, str]], max_tokens: int | None = None,
 
 
 # --------------------------------------------------------------------------- live
-def _live(messages, max_tokens, temperature, response_format) -> LLMResponse:
-    import httpx  # optional dependency: `uv sync --extra live`
+RETRY_STATUS = {429, 503}
+MAX_TRIES = 5
+_last_call = 0.0
+_lock = threading.Lock()
 
+
+def _throttle() -> None:
+    """Space the calls of this process so that it never exceeds LLM_MAX_RPM."""
+    global _last_call
+    rpm = float(os.environ.get("LLM_MAX_RPM") or 0)
+    if rpm <= 0:
+        return
+    with _lock:
+        wait = _last_call + 60.0 / rpm - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        _last_call = time.monotonic()
+
+
+def _post(url: str, body: dict, headers: dict) -> tuple[int, dict, dict]:
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                 headers={**headers, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.status, json.loads(r.read()), dict(r.headers)
+    except urllib.error.HTTPError as e:
+        try:
+            payload = json.loads(e.read() or b"{}")
+        except ValueError:
+            payload = {}
+        return e.code, payload, dict(e.headers or {})
+
+
+def _live(messages, max_tokens, temperature, response_format) -> LLMResponse:
     body: dict[str, Any] = {"model": os.environ["LLM_MODEL"], "messages": messages,
                             "temperature": temperature}
     if max_tokens:
@@ -61,14 +102,27 @@ def _live(messages, max_tokens, temperature, response_format) -> LLMResponse:
         body["response_format"] = response_format
     headers = {"Authorization": f"Bearer {os.environ.get('LLM_API_KEY', '')}"}
     url = os.environ["LLM_BASE_URL"].rstrip("/") + "/chat/completions"
-    t0 = time.perf_counter()
-    r = httpx.post(url, json=body, headers=headers, timeout=60)
-    if r.status_code == 400 and response_format:  # structured output unsupported: degrade
-        body.pop("response_format")
-        r = httpx.post(url, json=body, headers=headers, timeout=60)
-    r.raise_for_status()
-    latency = (time.perf_counter() - t0) * 1000
-    data = r.json()
+    retries, waited = 0, 0.0
+    for attempt in range(MAX_TRIES):
+        _throttle()
+        t0 = time.perf_counter()
+        status, data, resp_headers = _post(url, body, headers)
+        latency = (time.perf_counter() - t0) * 1000     # last attempt only: waits are not latency
+        if status == 400 and "response_format" in body:   # structured output unsupported: degrade
+            body.pop("response_format")
+            continue
+        if status in RETRY_STATUS and attempt < MAX_TRIES - 1:
+            retry_after = resp_headers.get("Retry-After") or resp_headers.get("retry-after")
+            try:
+                delay = float(retry_after)
+            except (TypeError, ValueError):
+                delay = 2.0 ** (attempt + 1)
+            retries, waited = retries + 1, waited + delay
+            time.sleep(delay)
+            continue
+        break
+    if status != 200:
+        raise RuntimeError(f"LLM endpoint answered HTTP {status}: {str(data)[:300]}")
     text = data["choices"][0]["message"]["content"] or ""
     usage = data.get("usage") or {}
     estimated = "prompt_tokens" not in usage
@@ -76,7 +130,8 @@ def _live(messages, max_tokens, temperature, response_format) -> LLMResponse:
         text=text,
         prompt_tokens=usage.get("prompt_tokens") or estimate_tokens(" ".join(m["content"] for m in messages)),
         completion_tokens=usage.get("completion_tokens") or estimate_tokens(text),
-        latency_ms=latency, usage_estimated=estimated, meta={"mode": "live"})
+        latency_ms=latency, usage_estimated=estimated,
+        meta={"mode": "live", "retries": retries, "rate_limit_wait_s": round(waited, 1)})
 
 
 # --------------------------------------------------------------------------- stub

@@ -32,7 +32,7 @@ D'où vient chaque section de la fiche :
 | 3. Seuils de qualité | `requirements.yaml`, bloc `quality`, et les lignes `[OK]` du rapport |
 | 4. Budget de ressources | les lignes `before` / `after` du rapport, et le bloc `budgets` |
 | 5. Les trois questions | la section 5 de chaque guide d'étape |
-| 6. Traces | `trace/runs.jsonl`, `trace/rag_answers.jsonl`, `MODEL_CARD.md`, `.gitlab-ci.yml` |
+| 6. Traces | `trace/runs.jsonl`, `trace/rag_answers.jsonl`, `MODEL_CARD.md`, `hooks/pre-commit` |
 | 7. Validation humaine | `uv run python -m frugal.trace list` |
 
 ## 3. Pas à pas
@@ -97,8 +97,10 @@ step2_model-20261112T182600671716             not validated
 step1_pipeline-20261112T183151673804          not validated
 ```
 
+Vos identifiants seront différents : copiez celui du `step2_model` affiché par la commande précédente.
+
 ```bash
-uv run python -m frugal.trace validate step2_model-20261112T182600671716 --by "Prénom Nom, rôle"
+uv run python -m frugal.trace validate <run_id du step2_model> --by "Prénom Nom, rôle"
 ```
 
 Relancez `uv run python -m frugal.report` : la ligne `validated by` affiche le nom.
@@ -109,7 +111,7 @@ tracé ».
 ### 3.4 Retrouver une validation en SQL
 
 ```bash
-uv run python -m frugal.sql "SELECT run_id, step, code_version, validated_by FROM read_json_auto('trace/runs.jsonl') ORDER BY timestamp DESC LIMIT 5"
+uv run python -m frugal.sql "SELECT run_id, step, code_version, validated_by FROM runs ORDER BY timestamp DESC LIMIT 5"
 ```
 
 **À lire :** la validation est une ligne du journal (`step = validation`) : on sait qui a validé quel run, et quand.
@@ -123,7 +125,7 @@ Section par section, en recopiant les chiffres du rapport. Exemple pour la secti
 | 1. Pipeline | temps ; lignes lues | 25 s ; 6,1 M | 0,03 s ; 0,3 M | ≤ 5× la référence ; ≤ 10 % des lignes | une requête, Parquet, filtrer avant de joindre |
 | 2. Score | variables ; entraînement | 79 ; 1,6 s | 10 ; 0,5 s | ≤ 20 variables ; ≤ 3 s | le plus simple à 1 point de Gini |
 | 4a. Assistant | tokens / question | 882 (0 % ok) | 468 (92 % ok) | ≤ 500 | questions précises, filtres, 3 sources |
-| 4b. Agent | tokens de contexte / tour | ~27 000 | ~430 | ≤ 800 | `AGENTS.md` court et versionné |
+| 4b. Agent | tokens de contexte / tour | ~33 000 | ~430 | ≤ 800 | `AGENTS.md` court et versionné |
 
 ## 4. Valider dans le rapport
 
@@ -147,14 +149,14 @@ Le détail, levier par levier, est dans la [synthèse](synthese.md).
 | 2. Modèle | 69 variables, entraînement ÷ 3 | non : le Gini plafonne à 10 variables | sous-apprendre un segment → test hors période, seuil de Gini |
 | 3. Garde-fou | les régressions futures | oui : sans test, le gain ne survit pas | tests instables → budgets relatifs et déterministes |
 | 4a. RAG | tokens par bonne réponse ÷ 2,6 | non : les sources 4 à 6 n'étaient jamais lues | rater un document → seuil de taux de succès testé |
-| 4b. Agent | tokens de contexte ÷ 60 | non : historique et code recopié ne sont pas des instructions | oublier une règle → test de couverture |
+| 4b. Agent | tokens de contexte ÷ 80 | non : historique et code recopié ne sont pas des instructions | oublier une règle → test de couverture |
 
 **À rapporter dans vos propres projets :**
 
 1. Écrire le seuil avant d'optimiser (`requirements.yaml`).
 2. Mesurer avant et après sur le même périmètre ; garder un résultat identique.
 3. Choisir le modèle le plus simple dans une tolérance validée par le métier.
-4. Protéger le gain par des budgets relatifs et déterministes en CI.
+4. Protéger le gain par des budgets relatifs et déterministes, testés à chaque commit (hook) ou en CI.
 5. Poser des questions précises avec moins de sources ; garder le contexte de l'agent court et versionné.
 6. Journaliser chaque run et chaque réponse ; une personne nommée valide.
 

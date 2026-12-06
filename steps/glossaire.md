@@ -15,9 +15,9 @@ Le détail des tables et des fichiers est dans le [dictionnaire des données](do
 | **Budget** | La ressource maximale qu'on accepte de dépenser (ex. ≤ 500 tokens par question). Écrit dans `requirements.yaml`. | 0 |
 | **Médiane** | La valeur du milieu quand on trie plusieurs mesures. Moins sensible qu'une moyenne à une mesure accidentellement lente. | 1 |
 | **p90** | Le temps sous lequel tombent 90 % des mesures : il montre les mauvais cas. | 1 |
-| **Lignes lues (`rows_scanned`)** | Nombre de lignes que DuckDB a dû parcourir dans les fichiers pour répondre. Mesuré par le profileur de DuckDB. | 1 |
+| **Lignes lues (`rows_scanned`)** | Nombre de lignes que le lecteur renvoie du stockage : toutes les lignes des CSV pour la version lente ; pour la version rapide, les lignes que le lecteur Parquet renvoie après ses filtres. Le même chiffre sur toutes les machines. | 1 |
 | **Mo lus (`bytes_read`)** | Volume réellement lu sur le disque. Un fichier Parquet permet de ne lire que les colonnes utiles. | 1 |
-| **Mémoire Python au pic (`peak_py_mb`)** | La mémoire maximale allouée par Python pendant un run (mesurée par `tracemalloc`). Elle ne voit pas la mémoire interne de DuckDB ou de NumPy. | 1 |
+| **Mémoire Python au pic (`peak_py_mb`)** | La mémoire maximale allouée par Python pendant un run (mesurée par `tracemalloc`). Elle ne voit pas la mémoire interne de SQLite, d'Arrow ou de NumPy. | 1 |
 
 ## Données et pipeline (étape 1)
 
@@ -26,7 +26,10 @@ Le détail des tables et des fichiers est dans le [dictionnaire des données](do
 | **Pipeline** | Un enchaînement de traitements qui transforme des données brutes en un résultat (ici, un résumé des retards par client). |
 | **CSV** | Fichier texte, une ligne par enregistrement. Simple, mais il faut lire tout le fichier même pour une seule colonne. |
 | **Parquet** | Format de fichier rangé par colonne et compressé. On peut lire une seule colonne, et le nombre de lignes est stocké dans l'en-tête. |
-| **DuckDB** | Moteur SQL qui tourne dans le processus Python, sans serveur. Il lit directement les fichiers CSV, Parquet et JSON. |
+| **SQLite** | Base de données SQL contenue dans un seul fichier, incluse dans Python : rien à installer, pas de serveur. Utilisée par `frugal.sql` et par la référence du pipeline. |
+| **Plan d'exécution** | Comment la base va répondre : `SCAN` = toute la table est parcourue ; `SEARCH ... USING INDEX` = seules les lignes utiles sont lues grâce à un index. |
+| **Index** | Une copie triée d'une ou plusieurs colonnes, qui permet de trouver des lignes sans parcourir toute la table. |
+| **pyarrow** | La bibliothèque qui lit les fichiers Parquet : elle n'ouvre que les colonnes demandées et filtre les lignes à la lecture. |
 | **Projection de colonnes** | Ne lire que les colonnes nécessaires (`SELECT customer_id, region` plutôt que `SELECT *`). |
 | **Requête N+1** | Une boucle qui envoie une requête par élément (ici une par client, ≈ 3 000) au lieu d'une seule requête pour tous. C'est 91 % du temps de la version lente. |
 | **`apply` (pandas)** | Appliquer une fonction Python ligne par ligne. Lent par rapport à une opération sur toute la colonne ou en SQL. |
@@ -68,7 +71,8 @@ Le détail des tables et des fichiers est dans le [dictionnaire des données](do
 | **Régression** | Un changement qui dégrade le résultat ou la performance par rapport à avant. |
 | **Budget relatif** | Le temps mesuré en multiple d'une requête de référence lancée sur la même machine (ex. ≤ 5×), plutôt qu'en secondes. Il ne dépend pas de la vitesse de la machine. |
 | **Budget déterministe** | Une mesure qui donne toujours le même résultat (lignes lues, nombre de variables) : le test ne peut pas être instable. |
-| **CI (intégration continue)** | Les tests lancés automatiquement à chaque envoi de code (job `perf-guard` dans `.gitlab-ci.yml`). |
+| **Hook pre-commit** | Un script que Git lance avant chaque commit (`hooks/pre-commit`) : ici le garde-fou ; s'il échoue, le commit est refusé. |
+| **CI (intégration continue)** | Les tests lancés automatiquement sur un serveur à chaque envoi de code (job `perf-guard` dans `.gitlab-ci.yml`). |
 | **`allow_failure`** | Option de CI : un échec est signalé mais ne bloque pas, le temps de stabiliser les budgets. |
 | **`FRUGAL_REGRESSION`** | Variable d'environnement de la démo qui simule une régression : `apply` (lent mais juste), `dedup` (rapide mais faux), `top_k` (trop de sources RAG). |
 
@@ -109,5 +113,5 @@ Le détail des tables et des fichiers est dans le [dictionnaire des données](do
 | **`run_id`** | L'identifiant unique d'un run : étape + date et heure. | 1 |
 | **`data_version`** | Une empreinte des données (calculée sur `data/manifest.json`). Même empreinte = mêmes données. | 0 |
 | **`code_version`** | Le commit git du code utilisé. Suffixe `-dirty` : le code avait des modifications non commitées. | 1 |
-| **JSON Lines (`.jsonl`)** | Un fichier texte avec un objet JSON par ligne. DuckDB le lit avec `read_json_auto`. | 1 |
+| **JSON Lines (`.jsonl`)** | Un fichier texte avec un objet JSON par ligne. `frugal.sql` le charge en table (`runs`, `rag_answers`) ; les champs imbriqués se lisent avec `json_extract`. | 1 |
 | **Validation** | Une ligne du journal (`step = validation`) qui dit quelle personne a validé quel run, et quand. | 2 |

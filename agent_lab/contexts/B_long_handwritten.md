@@ -21,8 +21,8 @@ vous ne répétiez pas nos erreurs passées.
 Le projet a commencé comme une expérimentation dans un notebook. À l'époque, nous lisions les données depuis des
 exports CSV fournis chaque nuit par la DSI. Le notebook a grossi jusqu'à devenir impossible à maintenir, et nous
 avons donc décidé de déplacer le code dans un vrai package Python. Pendant cette migration, nous avons pris
-plusieurs décisions de conception que nous allons essayer d'expliquer ici. D'abord, nous avons choisi DuckDB parce
-qu'il est rapide et facile à installer. Ensuite, nous avons choisi pandas parce que tout le monde dans l'équipe le
+plusieurs décisions de conception que nous allons essayer d'expliquer ici. D'abord, nous avons choisi SQLite parce
+qu'il est inclus dans Python. Ensuite, nous avons choisi pandas parce que tout le monde dans l'équipe le
 connaît. Enfin, nous avons choisi scikit-learn pour les modèles parce que c'est la bibliothèque de référence et
 qu'elle est bien documentée. Nous avons aussi envisagé d'autres bibliothèques, comme Spark, Polars ou LightGBM,
 mais nous y avons renoncé pour diverses raisons que nous ne détaillerons pas ici, principalement parce que nous

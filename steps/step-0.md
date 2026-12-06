@@ -84,22 +84,22 @@ on saura toujours sur quelles données un résultat a été obtenu.
 ### 3.2 Voir les données d'un coup d'œil
 
 ```bash
-uv run python -m frugal.sql "SELECT 'customers' AS table_name, count(*) AS n_rows FROM customers UNION ALL SELECT 'credits', count(*) FROM credits UNION ALL SELECT 'payments', count(*) FROM payments UNION ALL SELECT 'scoring_features', count(*) FROM 'data/scoring_features.parquet'"
+uv run python -m frugal.sql "SELECT 'customers' AS table_name, count(*) AS n_rows FROM customers UNION ALL SELECT 'credits', count(*) FROM credits UNION ALL SELECT 'payments', count(*) FROM payments"
 ```
 
 ```
-      table_name  n_rows
-       customers  202000
-         credits  300000
-        payments 5571739
-scoring_features  300000
+table_name  n_rows
+ customers  202000
+   credits  300000
+  payments 5571739
 
-time: median 1.2 ms over 3 runs | scanned: 0 rows | read from disk: 0.4 MB
+time: median 30.1 ms over 3 runs | rows returned: 3
+plan: COMPOUND QUERY | LEFT-MOST SUBQUERY | SCAN main_db.customers USING COVERING INDEX idx_customers_id | UNION ALL | SCAN main_db.credits USING COVERING INDEX idx_credits_customer | UNION ALL | SCAN main_db.payments USING COVERING INDEX idx_payments_credit
 ```
 
-**À lire :** 6 millions de lignes comptées en 1 ms sans parcourir une seule ligne. Le format Parquet stocke le nombre
-de lignes dans l'en-tête du fichier : DuckDB lit 0,4 Mo de métadonnées au lieu des données. C'est un avant-goût de
-l'étape 1 : le format des données décide de ce qu'on lit.
+**À lire :** 6 millions de lignes comptées en 30 ms. Le plan dit `USING COVERING INDEX` : pour compter, SQLite parcourt
+l'index (une seule colonne, petite) au lieu de la table entière. C'est un avant-goût de l'étape 1 : la façon dont les
+données sont rangées décide de ce qu'on lit.
 
 ### 3.3 Lire la classification AI Act
 

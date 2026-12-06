@@ -2,11 +2,12 @@
 
 Usage::
 
-    uv run python -m frugal.data_gen --scale 1             # everything (~1 min, ~2 GB RAM)
+    uv run python -m frugal.data_gen --scale 1             # everything (~1 min, ~2 GB RAM, ~1 GB on disk)
     uv run python -m frugal.data_gen --scale 0.2 --only relational
 
-Writes ``data/frugal.duckdb`` plus Parquet copies, CSV copies of the relational
-tables (the step-1 starting pipeline reads them, slowly on purpose), and
+Writes the relational tables three times: Parquet (columnar, read by the fast pipeline),
+CSV (what an extraction often delivers; the step-1 starting pipeline reads them, slowly on
+purpose) and ``data/frugal.sqlite`` (a SQL database for ``frugal.sql`` and the reference); and
 ``data/manifest.json`` (seed, scale, row counts) from which ``data_version`` is derived.
 
 Injected defects: D1 duplicated customer ids, D2 NULL incomes, D3 payments far
@@ -21,9 +22,13 @@ import json
 import time
 from pathlib import Path
 
-import duckdb
+import sqlite3
+
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.csv as pacsv
+import pyarrow.parquet as pq
 
 from frugal import REF_DATE, SEED, data_dir
 from frugal.trace import data_version, write_manifest
@@ -196,17 +201,41 @@ def gen_scoring(rng: np.random.Generator, n: int = 300_000,
 
 
 # --------------------------------------------------------------------------- writer
+DATE_COLUMNS = {"created_at", "start_date", "due_date", "paid_date"}
+SQLITE_INDEXES = ["CREATE INDEX idx_customers_id ON customers(customer_id)",
+                  "CREATE INDEX idx_credits_id ON credits(credit_id)",
+                  "CREATE INDEX idx_credits_customer ON credits(customer_id)",
+                  "CREATE INDEX idx_payments_credit ON payments(credit_id)"]
+
+
 def write_relational(tables: dict[str, pd.DataFrame], out: Path, csv: bool = True) -> None:
+    """Parquet + CSV (dates as YYYY-MM-DD) + one SQLite file with indexes on the join keys."""
     out.mkdir(parents=True, exist_ok=True)
-    db = out / "frugal.duckdb"
-    con = duckdb.connect(str(db))
+    db = out / "frugal.sqlite"
+    db.unlink(missing_ok=True)
+    con = sqlite3.connect(db)
+    con.execute("PRAGMA journal_mode = OFF")
+    con.execute("PRAGMA synchronous = OFF")
     for name, df in tables.items():
-        con.register("tmp_df", df)
-        con.execute(f"CREATE OR REPLACE TABLE {name} AS SELECT * FROM tmp_df")
-        con.unregister("tmp_df")
-        con.execute(f"COPY {name} TO '{(out / f'{name}.parquet').as_posix()}' (FORMAT parquet)")
+        table = pa.Table.from_pandas(df, preserve_index=False)
+        pq.write_table(table, out / f"{name}.parquet", row_group_size=122_880)
+        dated = table
+        for c in DATE_COLUMNS & set(df.columns):     # dates without a time part, as text
+            i = dated.schema.get_field_index(c)
+            dated = dated.set_column(i, c, dated[c].cast(pa.date32()))
         if csv:
-            con.execute(f"COPY {name} TO '{(out / f'{name}.csv').as_posix()}' (HEADER)")
+            pacsv.write_csv(dated, out / f"{name}.csv")
+        types = {c: "TEXT" if c in DATE_COLUMNS or pa.types.is_string(table.schema.field(c).type) or pa.types.is_large_string(table.schema.field(c).type)
+                 else "INTEGER" if pa.types.is_integer(table.schema.field(c).type) else "REAL" for c in df.columns}
+        con.execute(f"CREATE TABLE {name} ({', '.join(f'{c} {t}' for c, t in types.items())})")
+        cols = [dated[c].cast(pa.string()) if c in DATE_COLUMNS else dated[c] for c in df.columns]
+        for batch in pa.Table.from_arrays(cols, names=list(df.columns)).to_batches(500_000):
+            con.executemany(f"INSERT INTO {name} VALUES ({', '.join('?' * len(df.columns))})",
+                            zip(*(col.to_pylist() for col in batch.columns)))
+    for sql in SQLITE_INDEXES:
+        con.execute(sql)
+    con.commit()
+    con.execute("ANALYZE")
     con.close()
 
 

@@ -55,7 +55,7 @@ moins de tokens sur le même matériel, c'est moins d'énergie.
 | Chaque run | `trace/runs.jsonl` | |
 | Chaque réponse de l'assistant | `trace/rag_answers.jsonl` | |
 | Le modèle | `MODEL_CARD.md` | |
-| Le garde-fou | job de CI `perf-guard` | |
+| Le garde-fou | hook `hooks/pre-commit` (et job de CI `perf-guard` si une CI existe) | |
 
 ## 7. Validation humaine
 | Run | Validé par (nom, rôle) | Date |

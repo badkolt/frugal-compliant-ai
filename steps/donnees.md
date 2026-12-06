@@ -19,22 +19,27 @@ monde (graine 42). Les volumes indiqués sont ceux de `--scale 1`.
 | [`results/`](#results--les-sorties-des-runs) | les sorties des runs | `pipeline`, `model_select`, `rag_eval` | 1, 2, 4a |
 | [`requirements.yaml`](#requirementsyaml--le-contrat) | seuils, budgets, champs de trace | écrit à la main | toutes |
 
-Pour voir les colonnes d'une table ou d'un fichier dans DuckDB :
+Pour voir les colonnes d'une table avec `frugal.sql` (SQLite) :
 
 ```bash
-uv run python -m frugal.sql "DESCRIBE customers"
+uv run python -m frugal.sql "SELECT name, type FROM pragma_table_info('customers')"
 ```
 
 ```bash
-uv run python -m frugal.sql "DESCRIBE SELECT * FROM 'data/scoring_features.parquet'" --max-rows 100
+uv run python -m frugal.sql "SELECT name, type FROM pragma_table_info('scoring_features')" --max-rows 100
 ```
+
+Tables de `frugal.sql` : `customers`, `credits`, `payments` (base `data/frugal.sqlite`), `scoring_features` (fichier
+Parquet, seules les colonnes nommées dans la requête sont chargées), `runs` (`trace/runs.jsonl`), `rag_answers`
+(`trace/rag_answers.jsonl`), `model_selection` et `rag_grid` (`results/`). Les dates sont du texte `AAAA-MM-JJ`.
 
 ---
 
 ## Les trois tables du pipeline (étape 1)
 
-Un client a des crédits ; un crédit a des échéances. Chaque table existe en `.csv` et en `.parquet`, avec le même contenu.
-Dans `frugal.sql`, les noms `customers`, `credits` et `payments` désignent les fichiers Parquet.
+Un client a des crédits ; un crédit a des échéances. Chaque table existe en `.csv`, en `.parquet` et dans la base SQLite
+`data/frugal.sqlite` (indexée sur `customer_id` et `credit_id`), avec le même contenu. Dans `frugal.sql`, les noms
+`customers`, `credits` et `payments` désignent les tables de la base SQLite.
 
 ```
 customers (customer_id) ──< credits (credit_id, customer_id) ──< payments (payment_id, credit_id)
@@ -232,10 +237,10 @@ Une ligne JSON par run, ajoutée par chaque commande de la démo. Les champs mar
 | `step4_agent_context` | `usage` (développeurs, conversations, tours) | pour chaque variante : `tokens`, `coverage`, `tokens_per_week` |
 | `validation` | – | – ; champs en plus : `validates` (le run validé), `note` ; `validated_by` contient le nom et le rôle |
 
-Exemple de lecture en SQL (les champs imbriqués s'écrivent avec un point) :
+Exemple de lecture en SQL (les champs imbriqués se lisent avec `json_extract`) :
 
 ```bash
-uv run python -m frugal.sql "SELECT run_id, params.version, metrics.median_s, metrics.rows_scanned FROM read_json_auto('trace/runs.jsonl') WHERE step = 'step1_pipeline'"
+uv run python -m frugal.sql "SELECT run_id, json_extract(params, '$.version') AS version, json_extract(metrics, '$.median_s') AS median_s, json_extract(metrics, '$.rows_scanned') AS rows_scanned FROM runs WHERE step = 'step1_pipeline'"
 ```
 
 ---

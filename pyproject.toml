@@ -5,18 +5,12 @@ description = "Frugal and compliant AI - guided workshop (synthetic Acme Crédit
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "duckdb>=2.0.0",
     "numpy>=2.4.6",
     "pandas>=3.1.1",
     "pyarrow>=26.0.1",
     "pytest>=9.2.0",
     "pyyaml>=6.0.2",
     "scikit-learn>=1.9.1",
-]
-
-[project.optional-dependencies]
-live = [
-    "httpx>=0.28.1",
 ]
 
 [build-system]
@@ -26,3 +20,4 @@ build-backend = "uv_build"
 [tool.pytest.ini_options]
 markers = ["perf: quality and performance guard (step 3)"]
 testpaths = ["tests"]
+pythonpath = ["src"]          # tests also run without installing the package (pip path)

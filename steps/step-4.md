@@ -2,7 +2,7 @@
 
 > **En une phrase :** avec un LLM, la ressource principale est **le contexte**, c'est-à-dire les tokens envoyés. Sans
 > changer ni le modèle ni le moteur, on change **ce qu'on lui envoie** : l'assistant passe de 0 % à 92 % de bonnes
-> réponses avec deux fois moins de tokens, et l'agent de code passe de 27 000 à 430 tokens par tour.
+> réponses avec deux fois moins de tokens, et l'agent de code passe de 33 000 à 430 tokens par tour.
 
 L'étape a deux parties : **4a. l'assistant des conseillers (RAG)**, puis **4b. l'agent de code**.
 >
@@ -119,7 +119,7 @@ Lancez toujours cette commande complète en dernier : le rapport lit le dernier 
 ### 3.3 Le détail par question, en SQL
 
 ```bash
-uv run python -m frugal.sql "SELECT qid, formulation, diagnosis, prompt_tokens, sources FROM 'results/rag_grid.csv' WHERE qid IN ('Q01', 'Q02') ORDER BY qid, formulation"
+uv run python -m frugal.sql "SELECT qid, formulation, diagnosis, prompt_tokens, sources FROM rag_grid WHERE qid IN ('Q01', 'Q02') ORDER BY qid, formulation"
 ```
 
 ```
@@ -141,13 +141,13 @@ Q02 precise_filter_small_k generation            705  PROC-SURENDETTEMENT PROC-R
 « Pourquoi l'assistant a-t-il donné ce tarif ? » Le journal des réponses permet de le dire :
 
 ```bash
-uv run python -m frugal.sql "SELECT timestamp, question, filters, sources, answer FROM read_json_auto('trace/rag_answers.jsonl') WHERE qid = 'Q01' AND top_k = '3' ORDER BY timestamp DESC LIMIT 1"
+uv run python -m frugal.sql "SELECT timestamp, question, filters, sources, answer FROM rag_answers WHERE qid = 'Q01' AND top_k = 3 ORDER BY timestamp DESC LIMIT 1"
 ```
 
 ```
 question : Quelle est l'indemnité de remboursement anticipé en vigueur depuis 2025 pour solder un crédit ?
-filters  : {'updated_after': 2025-01-01, 'doc_type': None}
-sources  : [PROC-REMB-ANTICIPE-2025#0]
+filters  : {"updated_after": "2025-01-01"}
+sources  : ["PROC-REMB-ANTICIPE-2025#0"]
 answer   : ... Depuis février 2025, l'indemnité est de 0,5 % du capital remboursé, plafonnée à 150 € ...
 ```
 
@@ -267,9 +267,12 @@ uv run python agent_lab/measure_context.py
 
 ```
                     tokens   T1   T2   T3 coverage tokens_per_week  within_budget
-A_paste_everything   29128 100% 100% 100%     100%      26,215,200          False
-B_long_handwritten    1799  67%  29%  50%      29%       1,619,100          False
+A_paste_everything   33495  83% 100%  83%      83%      30,145,500          False
+B_long_handwritten    1796  67%  29%  50%      29%       1,616,400          False
 AGENTS.md              426 100% 100% 100%     100%         383,400           True
+
+A_paste_everything does not say:
+  - aucune nouvelle dépendance sans l'accord de l'équipe
 
 B_long_handwritten does not say:
   - seuils et budgets dans requirements.yaml, jamais dans le code
@@ -279,7 +282,8 @@ B_long_handwritten does not say:
 ```
 
 **À lire :**
-- **Tout coller** : complet, mais 26 millions de tokens par semaine (le chiffre grandit avec le code).
+- **Tout coller** : 30 millions de tokens par semaine (le chiffre grandit avec le code), et pourtant incomplet : la
+  règle sur les dépendances est une décision d'équipe, elle n'est écrite nulle part dans le code.
 - **Le long fichier** : 4 fois plus cher qu'`AGENTS.md`, et il oublie la variable interdite et les traces : l'agent
   risque d'écrire du code qui utilise la fuite.
 - **`AGENTS.md`** : 23 lignes, tout ce qu'il faut, sous le budget de 800 tokens.
@@ -299,8 +303,8 @@ Commandes, règles métier, règles de trace, style. Que des faits : ni historiq
 
 ```
 4b. Coding agent context
-  A_paste_everything      27,427 tokens | coverage 100% |   24,684,300 tokens/week
-  B_long_handwritten       1,799 tokens | coverage 29% |    1,619,100 tokens/week
+  A_paste_everything      33,495 tokens | coverage 83% |   30,145,500 tokens/week
+  B_long_handwritten       1,796 tokens | coverage 29% |    1,616,400 tokens/week
   AGENTS.md                  426 tokens | coverage 100% |      383,400 tokens/week
 ```
 
@@ -317,13 +321,13 @@ de `uv run pytest -m perf`.
 
 | Variante | Tokens par tour | Couverture des tâches | Tokens par semaine |
 |---|---|---|---|
-| Tout coller | ~27 000 | 100 % | ~25 M |
+| Tout coller | ~33 000 | 83 % | ~30 M |
 | Long fichier écrit à la main | ~1 800 | 29 % | ~1,6 M |
 | **`AGENTS.md`** | **~430** | **100 %** | **~0,4 M** |
 
 | Question | Réponse |
 |---|---|
-| Quelle ressource a-t-on économisée ? | Les tokens de contexte, envoyés des centaines de fois par semaine (÷ 60 par rapport à « tout coller »). |
+| Quelle ressource a-t-on économisée ? | Les tokens de contexte, envoyés des centaines de fois par semaine (÷ 80 par rapport à « tout coller »). |
 | Était-elle vraiment nécessaire ? | Non : l'historique, la politesse et le code recopié ne sont pas des instructions. |
 | Qu'a-t-on risqué ? | Un fichier trop court oublie une règle. Parade : le test de couverture. |
 

@@ -3,7 +3,7 @@
 Limits (say them out loud in the workshop):
 - wall time only (``time.perf_counter``), no CPU time, no energy;
 - peak memory is *Python* memory tracked by ``tracemalloc``. It does NOT see
-  native allocations (DuckDB, NumPy/BLAS internals, Arrow buffers) nor GPU memory.
+  native allocations (SQLite, NumPy/BLAS internals, Arrow buffers) nor GPU memory.
   For a native-heavy workload, peak_mb underestimates the real footprint.
 """
 
@@ -13,7 +13,6 @@ import statistics
 import time
 import tracemalloc
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Callable
 
 
@@ -64,30 +63,3 @@ def measure(fn: Callable[[], Any], repeats: int = 5, warmup: int = 1,
         _, peak = tracemalloc.get_traced_memory()
         tracemalloc.stop()
     return Measurement(statistics.median(timings), _p90(timings), peak / 1e6, timings, result)
-
-
-def duckdb_io(con: Any, sql: str, params: Any = None) -> dict[str, int]:
-    """Run ``sql`` once with DuckDB profiling and return what it read from storage.
-
-    ``rows_scanned`` and ``bytes_read`` come from DuckDB's own profiler: they are the
-    "rows read" resource proxy of step 1 (less read = less I/O, less time, less energy).
-    """
-    import json
-    import os
-    import tempfile
-
-    fd, out = tempfile.mkstemp(suffix=".json")
-    os.close(fd)
-    try:
-        con.execute("PRAGMA enable_profiling='json'")
-        con.execute(f"PRAGMA profiling_output='{Path(out).as_posix()}'")
-        cur = con.execute(sql, params) if params is not None else con.execute(sql)
-        cur.df()                # .df() rather than fetchall(): time zones need no extra module (pytz)
-        con.execute("PRAGMA disable_profiling")
-        text = Path(out).read_text()
-        # empty profile: the answer came from file metadata (e.g. count(*) on Parquet), nothing was scanned
-        prof = json.loads(text) if text.strip() else {}
-    finally:
-        os.remove(out)
-    return {"rows_scanned": int(prof.get("query", {}).get("total_rows_scanned", 0)),
-            "bytes_read": int(prof.get("io", {}).get("total_bytes_read", 0))}

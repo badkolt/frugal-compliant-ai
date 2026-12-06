@@ -21,19 +21,24 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sqlite3
 import time
 from pathlib import Path
 
-import duckdb
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.compute as pc
+import pyarrow.dataset as ds
+import pyarrow.parquet as pq
 
 from frugal import REF_DATE, ROOT, data_dir
-from frugal.measure import duckdb_io, measure
+from frugal.measure import measure
 
 REGION = "Corse"
 REF = pd.Timestamp(REF_DATE)
 COLS = ["customer_id", "n_credits", "n_payments", "mean_delay_days", "max_delay_days", "share_late_30"]
+SOURCES = ("customers", "credits", "payments")
 
 
 # --------------------------------------------------------------------------- slow (starting point)
@@ -52,27 +57,13 @@ def slow_pipeline(data: Path, region: str = REGION, timings: dict | None = None)
     t["1. read the 3 CSV files (all columns)"] += time.perf_counter() - t0
 
     customers = customers.sort_values("created_at").drop_duplicates("customer_id", keep="last")
-
-    con = duckdb.connect()
-    con.register("customers", customers)
-    con.register("credits", credits)
-    con.register("payments", payments)
-    cohort = con.execute("""
-        SELECT DISTINCT *
-        FROM customers c
-        JOIN credits cr ON c.customer_id = cr.customer_id
-        WHERE c.region = ?
-    """, [region]).df()
+    cohort = customers[customers["region"] == region].merge(credits, on="customer_id")
 
     rows = []
     for cid in sorted(cohort["customer_id"].unique()):
         t0 = time.perf_counter()
-        p = con.execute("""
-            SELECT DISTINCT *
-            FROM payments p
-            JOIN credits cr ON p.credit_id = cr.credit_id
-            WHERE cr.customer_id = ?
-        """, [int(cid)]).df()
+        # one "query" per customer: every call goes through the 5.6 million payments again
+        p = payments.merge(credits[credits["customer_id"] == cid], on="credit_id")
         t["2. one query per customer (N+1)"] += time.perf_counter() - t0
         p = p[p["due_date"] <= REF]
         if p.empty:
@@ -90,7 +81,6 @@ def slow_pipeline(data: Path, region: str = REGION, timings: dict | None = None)
             "max_delay_days": p["delay_days"].max(),
             "share_late_30": (p["delay_days"] > 30).mean(),
         })
-    con.close()
     t["4. the rest"] = time.perf_counter() - start - sum(t.values())
     if timings is not None:
         timings.update(t)
@@ -98,102 +88,90 @@ def slow_pipeline(data: Path, region: str = REGION, timings: dict | None = None)
 
 
 # --------------------------------------------------------------------------- fast (after step 1)
-FAST_SQL = """
-WITH cust AS (            -- D1: one row per customer, latest created_at wins
-    SELECT customer_id, region
-    FROM read_parquet('{d}/customers.parquet')
-    QUALIFY row_number() OVER (PARTITION BY customer_id ORDER BY created_at DESC) = 1
-),
-cohort AS (SELECT customer_id FROM cust WHERE region = $region),
-cred AS (                 -- filter before join
-    SELECT credit_id, customer_id
-    FROM read_parquet('{d}/credits.parquet')
-    WHERE customer_id IN (SELECT customer_id FROM cohort)
-),
-pay AS (                  -- D4: orphans dropped by the inner join; D3: greatest(0, ...)
-    SELECT c.customer_id, p.credit_id, p.due_date, p.paid_date,
-           greatest(0, date_diff('day', p.due_date, coalesce(p.paid_date, DATE '{ref}'))) AS delay_days
-    FROM read_parquet('{d}/payments.parquet') p
-    JOIN cred c USING (credit_id)
-    WHERE p.due_date <= DATE '{ref}'
-)
-SELECT customer_id,
-       count(DISTINCT credit_id)      AS n_credits,
-       count(*)                       AS n_payments,
-       avg(delay_days)                AS mean_delay_days,
-       max(delay_days)                AS max_delay_days,
-       avg((delay_days > 30)::DOUBLE) AS share_late_30
-FROM pay
-GROUP BY customer_id
-ORDER BY customer_id
-"""
-
-COHORT_PAYMENTS_SQL = FAST_SQL.split("SELECT customer_id,\n       count(")[0] + \
-    "SELECT customer_id, credit_id, due_date, paid_date FROM pay"
+# Same rules, three habits: read only the needed columns (Parquet), filter at the source
+# BEFORE joining, compute on whole columns in one pass (no loop, no apply).
+READ_COLUMNS = {"customers": ["customer_id", "region", "created_at"],
+                "credits": ["credit_id", "customer_id"],
+                "payments": ["credit_id", "due_date", "paid_date"]}
 
 
-REFERENCE_WORKLOAD_SQL = "SELECT count(*), avg(amount_due) FROM read_parquet('{d}/payments.parquet')"
-
-
-def reference_workload(data: Path) -> None:
-    """Fixed query run in the same job as the pipeline, to normalise the machine's speed (never edit it)."""
-    con = duckdb.connect()
-    con.execute(REFERENCE_WORKLOAD_SQL.format(d=data.as_posix())).fetchall()
-    con.close()
+def fast_read(data: Path, region: str = REGION, dedup: str = "latest") -> dict[str, pa.Table]:
+    """The three reads of the fast pipeline: projected columns, filters pushed to the Parquet reader."""
+    customers = ds.dataset(data / "customers.parquet")
+    # only a customer with at least one record in the region can have it as CURRENT region
+    candidates = customers.to_table(columns=["customer_id"], filter=pc.field("region") == region)
+    cust = customers.to_table(columns=READ_COLUMNS["customers"],
+                              filter=pc.field("customer_id").isin(candidates["customer_id"])).to_pandas()
+    if dedup == "latest":       # D1: one row per customer, latest created_at wins
+        cust = cust.sort_values("created_at").drop_duplicates("customer_id", keep="last")
+    else:                       # step 1 "your turn": a "simpler" dedup that forgets the business rule
+        cust = cust[["customer_id", "region"]].drop_duplicates()
+    cohort = pa.array(cust.loc[cust["region"] == region, "customer_id"].to_numpy())
+    cred = ds.dataset(data / "credits.parquet").to_table(
+        columns=READ_COLUMNS["credits"], filter=pc.field("customer_id").isin(cohort))
+    pay = ds.dataset(data / "payments.parquet").to_table(
+        columns=READ_COLUMNS["payments"],
+        filter=pc.field("credit_id").isin(cred["credit_id"])          # D4: orphans never match
+        & (pc.field("due_date") <= pa.scalar(REF.to_datetime64(), pa.timestamp("us"))))
+    return {"customers": pa.Table.from_pandas(cust, preserve_index=False), "credits": cred, "payments": pay}
 
 
 def fast_pipeline(data: Path, region: str = REGION) -> pd.DataFrame:
-    """Parquet + column projection, one set-based query, filter before join, no DISTINCT *."""
+    """Parquet + column projection, filter before join, one vectorised pass, no loop."""
     regression = os.environ.get("FRUGAL_REGRESSION")   # step 3: inject a regression, see the guard fail
-    con = duckdb.connect()
-    if regression == "dedup":   # "simpler" dedup that forgets the business rule (latest created_at wins)
-        sql = FAST_SQL.replace("""    SELECT customer_id, region
-    FROM read_parquet('{d}/customers.parquet')
-    QUALIFY row_number() OVER (PARTITION BY customer_id ORDER BY created_at DESC) = 1""",
-                               """    SELECT DISTINCT customer_id, region FROM read_parquet('{d}/customers.parquet')""")
-        df = con.execute(sql.format(d=data.as_posix(), ref=REF_DATE), {"region": region}).df()
-        con.close()
-        return df
+    t = fast_read(data, region, dedup="distinct" if regression == "dedup" else "latest")
+    p = t["payments"].to_pandas().merge(t["credits"].to_pandas(), on="credit_id")
     if regression == "apply":   # step 3: an innocent-looking "simplification"
-        p = con.execute(COHORT_PAYMENTS_SQL.format(d=data.as_posix(), ref=REF_DATE), {"region": region}).df()
-        con.close()
         p["delay_days"] = p.apply(
             lambda r: max(0, ((r["paid_date"] if pd.notna(r["paid_date"]) else REF) - r["due_date"]).days),
             axis=1)
-        out = p.groupby("customer_id").agg(
-            n_credits=("credit_id", "nunique"), n_payments=("credit_id", "size"),
-            mean_delay_days=("delay_days", "mean"), max_delay_days=("delay_days", "max"),
-            share_late_30=("delay_days", lambda d: (d > 30).mean())).reset_index()
-        return out[COLS]
-    df = con.execute(FAST_SQL.format(d=data.as_posix(), ref=REF_DATE), {"region": region}).df()
-    con.close()
-    return df
+    else:                       # D3: a delay is never negative; unpaid counts until REF_DATE
+        p["delay_days"] = (p["paid_date"].fillna(REF) - p["due_date"]).dt.days.clip(lower=0)
+    p["late_30"] = (p["delay_days"] > 30).astype(float)
+    out = p.groupby("customer_id").agg(
+        n_credits=("credit_id", "nunique"), n_payments=("credit_id", "size"),
+        mean_delay_days=("delay_days", "mean"), max_delay_days=("delay_days", "max"),
+        share_late_30=("late_30", "mean")).reset_index()
+    return out[COLS]
 
 
 build_summary = fast_pipeline   # the version the rest of the solution uses
 
 
+def reference_workload(data: Path) -> None:
+    """Fixed read run in the same job as the pipeline, to normalise the machine's speed (never edit it)."""
+    t = pq.read_table(data / "payments.parquet", columns=["credit_id", "due_date", "paid_date", "amount_due"])
+    pc.mean(t["amount_due"]).as_py(), pc.max(t["due_date"]).as_py(), pc.count(t["paid_date"]).as_py()
+
+
 # --------------------------------------------------------------------------- reference and helpers
+REFERENCE_SQL = f"""
+WITH cust AS (            -- latest record of each customer
+    SELECT customer_id, region FROM (
+        SELECT customer_id, region,
+               row_number() OVER (PARTITION BY customer_id ORDER BY created_at DESC) AS rn
+        FROM customers) WHERE rn = 1
+), p AS (
+    SELECT cr.customer_id, p.credit_id,
+           max(0, CAST(julianday(coalesce(p.paid_date, '{REF_DATE}')) - julianday(p.due_date) AS INTEGER)) AS d
+    FROM payments p JOIN credits cr ON cr.credit_id = p.credit_id
+    WHERE p.due_date <= '{REF_DATE}' AND cr.customer_id IN (SELECT customer_id FROM cust WHERE region = ?)
+)
+SELECT customer_id, count(DISTINCT credit_id) AS n_credits, count(*) AS n_payments,
+       avg(d) AS mean_delay_days, max(d) AS max_delay_days,
+       avg(CASE WHEN d > 30 THEN 1.0 ELSE 0 END) AS share_late_30
+FROM p GROUP BY customer_id ORDER BY customer_id
+"""
+
+
 def reference_summary(data: Path, region: str = REGION) -> pd.DataFrame:
-    """Independent implementation of the business rules, used by the tests (never optimise it)."""
-    con = duckdb.connect(str(data / "frugal.duckdb"), read_only=True)
-    df = con.execute(f"""
-        WITH cust AS (
-            SELECT customer_id, arg_max(region, created_at) AS region FROM customers GROUP BY 1
-        ), p AS (
-            SELECT cr.customer_id, p.credit_id,
-                   greatest(0, date_diff('day', p.due_date, coalesce(p.paid_date, DATE '{REF_DATE}'))) AS d
-            FROM payments p JOIN credits cr ON cr.credit_id = p.credit_id
-            WHERE p.due_date <= DATE '{REF_DATE}'
-        )
-        SELECT p.customer_id, count(DISTINCT credit_id) n_credits, count(*) n_payments,
-               avg(d) mean_delay_days, max(d) max_delay_days,
-               avg(CASE WHEN d > 30 THEN 1.0 ELSE 0 END) share_late_30
-        FROM p JOIN cust USING (customer_id) WHERE cust.region = ?
-        GROUP BY 1 ORDER BY 1
-    """, [region]).df()
-    con.close()
-    return df
+    """Independent implementation of the business rules in plain SQL (SQLite), used by the tests.
+    Never optimise it: its only job is to be obviously right."""
+    con = sqlite3.connect(f"file:{(data / 'frugal.sqlite').as_posix()}?mode=ro", uri=True)
+    try:
+        return pd.read_sql_query(REFERENCE_SQL, con, params=[region])
+    finally:
+        con.close()
 
 
 def max_abs_diff(out: pd.DataFrame, ref: pd.DataFrame) -> float:
@@ -242,15 +220,26 @@ def compare_saved(folder: Path) -> None:
 
 
 def reads(version: str, data: Path, region: str = REGION) -> dict[str, int]:
-    """Rows and bytes read from storage: the "rows read" proxy of step 1."""
-    if version == "slow":   # pandas reads every row and column of the three CSV exports
+    """Rows and bytes read from storage: the "rows read" proxy of step 1.
+
+    slow: pandas parses every row and column of the three CSV exports.
+    fast: rows the Parquet reader hands back after its filters, and the compressed size of the
+    columns it had to open (Parquet metadata). Deterministic: the same on every machine.
+    """
+    if version == "slow":
         tables = json.loads((data / "manifest.json").read_text())["tables"]
-        return {"rows_scanned": sum(tables[t] for t in ("customers", "credits", "payments")),
-                "bytes_read": sum((data / f"{t}.csv").stat().st_size for t in ("customers", "credits", "payments"))}
-    con = duckdb.connect()
-    io = duckdb_io(con, FAST_SQL.format(d=data.as_posix(), ref=REF_DATE), {"region": region})
-    con.close()
-    return io
+        return {"rows_scanned": sum(tables[t] for t in SOURCES),
+                "bytes_read": sum((data / f"{t}.csv").stat().st_size for t in SOURCES)}
+    rows = sum(t.num_rows for t in fast_read(data, region).values())
+    nbytes = 0
+    for name, cols in READ_COLUMNS.items():
+        meta = pq.ParquetFile(data / f"{name}.parquet").metadata
+        for rg in range(meta.num_row_groups):
+            for c in range(meta.num_columns):
+                col = meta.row_group(rg).column(c)
+                if col.path_in_schema in cols:
+                    nbytes += col.total_compressed_size
+    return {"rows_scanned": rows, "bytes_read": nbytes}
 
 
 def main(argv: list[str] | None = None) -> None:

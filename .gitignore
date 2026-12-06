@@ -12,3 +12,7 @@ data/
 trace/*.jsonl
 results/
 MODEL_CARD.md
+
+# Corpus exported for an internal RAG
+export_rag/
+.env
