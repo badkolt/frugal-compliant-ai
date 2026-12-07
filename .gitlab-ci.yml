@@ -5,7 +5,7 @@ stages:
 
 perf-guard:
   stage: guard
-  image: ghcr.io/astral-sh/uv:python3.11-bookworm-slim
+  image: ghcr.io/astral-sh/uv:python3.14-bookworm-slim
   variables:
     UV_CACHE_DIR: .uv-cache
   cache:

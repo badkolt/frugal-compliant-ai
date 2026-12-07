@@ -23,7 +23,7 @@ branchez un vrai modèle (étape 4a).
 
 ## 1. Installer et générer les données
 
-Prérequis : Python 3.11 ou plus, un terminal bash (Linux, macOS, WSL, terminal JupyterHub), 2 Go de RAM libres et
+Prérequis : Python 3.11 ou plus (3.14 conseillé, la version de la plateforme), un terminal bash (Linux, macOS, WSL, terminal JupyterHub), 2 Go de RAM libres et
 1 Go de disque. Aucune base de données ni service à installer : le SQL passe par SQLite, inclus dans Python.
 Toutes les commandes se lancent **depuis ce dossier** (`frugal-compliant-ai/`).
 

@@ -224,7 +224,7 @@ Une ligne JSON par run, ajoutée par chaque commande de la démo. Les champs mar
 | `params` ★ | les paramètres du run (voir ci-dessous) | `{"version": "fast", "region": "Corse"}` |
 | `metrics` ★ | les résultats mesurés (voir ci-dessous) | `{"median_s": 0.0285, ...}` |
 | `validated_by` ★ | qui a validé ; `pending (...)` tant que personne ne l'a fait | `pending (utilisateur)` |
-| `python` | version de Python | `3.11.18` |
+| `python` | version de Python | `3.14.10` |
 
 ### `params` et `metrics` selon l'étape
 
