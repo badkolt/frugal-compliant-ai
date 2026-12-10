@@ -11,7 +11,7 @@
 | Étape | Ressource économisée | Levier en un mot | Garantie de qualité |
 |---|---|---|---|
 | 0. Cadrer | aucune, mais rend les économies défendables | seuils et budgets écrits avant de mesurer | – |
-| 1. Pipeline | temps ×1 000, données lues ÷ 20 | une requête, Parquet, filtrer avant de joindre | résultat identique à la référence |
+| 1. Pipeline | temps ×900, lignes lues ÷ 57 | une requête, Parquet, filtrer avant de joindre | résultat identique à la référence |
 | 2. Modèle | variables 79 → 10, entraînement ÷ 3 | le modèle le plus simple qui suffit | Gini hors période ≥ 0,45 |
 | 3. Garde-fou | les régressions futures | budgets testés à chaque commit | 13 tests verts |
 | 4a. RAG | tokens par bonne réponse ÷ 2,6 | questions précises, filtres, 3 sources | bon document et faits clés ≥ 90 % |
@@ -31,12 +31,12 @@
 
 | Gaspillage | Levier | Pourquoi ça marche | Gain |
 |---|---|---|---|
-| **Une requête par client** (≈ 3 000), chacune parcourt les 5,6 M de paiements : ≈ 17 milliards de lignes parcourues | **une seule requête** pour tous les clients | le moteur parcourt les données une fois, au lieu d'une fois par client | **91 % du temps** |
-| Lecture de **CSV complets**, toutes les colonnes (404 Mo) | **Parquet**, seulement les colonnes utiles | le Parquet range les données par colonne et les compresse : on ne lit que ce qui sert | **données lues ÷ 20** (2 % du temps seulement) |
-| Joindre toutes les tables, puis filtrer | **filtrer avant de joindre** | seuls les paiements des crédits de Corse sont remontés (96 000 sur 5,6 M) | lignes traitées ÷ 20 |
-| Retard calculé **ligne par ligne en Python** (`apply`) | une opération SQL sur toute la colonne | calcul vectorisé, sans boucle Python | 4 % du temps |
+| **Une requête par client** (≈ 3 000), chacune parcourt les 5,6 M de paiements : ≈ 17 milliards de lignes parcourues | **une seule requête** pour tous les clients | le moteur parcourt les données une fois, au lieu d'une fois par client | **93 % du temps** |
+| Lecture de **CSV complets**, toutes les colonnes (304 Mo) | **Parquet**, seulement les colonnes utiles | le Parquet range les données par colonne et les compresse : on ne lit que ce qui sert | **données lues ÷ 14** (2 % du temps seulement) |
+| Joindre toutes les tables, puis filtrer | **filtrer avant de joindre** | seuls les paiements des crédits de Corse sont remontés (96 000 sur 5,6 M) | lignes lues ÷ 57 |
+| Retard calculé **ligne par ligne en Python** (`apply`) | une opération SQL sur toute la colonne | calcul vectorisé, sans boucle Python | 3 % du temps |
 
-**Résultat :** 25 s → 0,03 s ; 404 Mo → 20 Mo lus ; résultat identique, prouvé par la comparaison à une référence.
+**Résultat :** 28 s → 0,03 s ; 304 Mo → 22 Mo lus ; résultat identique, prouvé par la comparaison à une référence.
 
 **Le piège à retenir :** l'intuition accuse le CSV, la mesure accuse la boucle. On mesure avant d'optimiser.
 

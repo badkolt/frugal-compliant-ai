@@ -5,18 +5,19 @@ stages:
 
 perf-guard:
   stage: guard
-  image: ghcr.io/astral-sh/uv:python3.14-bookworm-slim
+  image: python:3.14-slim-bookworm
   variables:
-    UV_CACHE_DIR: .uv-cache
+    PIP_CACHE_DIR: .pip-cache
+    PYTHONPATH: src
   cache:
-    key: uv-$CI_COMMIT_REF_SLUG
+    key: pip-$CI_COMMIT_REF_SLUG
     paths:
-      - .uv-cache
+      - .pip-cache
   script:
-    - uv sync --frozen
-    - uv run python -m frugal.data_gen --scale 0.2
-    - uv run python -m frugal.model_select
-    - uv run pytest -m perf -v
+    - pip install -r requirements.txt
+    - python -m frugal.data_gen --scale 0.2
+    - python -m frugal.model_select
+    - pytest -m perf -v
   artifacts:            # the run log and the model card are evidence: keep them
     when: always
     paths:

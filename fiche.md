@@ -1,6 +1,6 @@
 # Fiche « frugal et conforme » – aide aux conseillers Acme Crédit
 
-> Remplie ensemble à l'étape 5. Les chiffres viennent de `uv run python -m frugal.report` (le journal des runs),
+> Remplie ensemble à l'étape 5. Les chiffres viennent de `python -m frugal.report` (le journal des runs),
 > jamais de mémoire. Les seuils et budgets viennent de `requirements.yaml`.
 > Ceci n'est pas un avis juridique : la lecture AI Act est celle des ingénieurs et doit être confirmée par la Conformité et le DPO.
 

@@ -3,7 +3,7 @@
 Toutes les tables et tous les fichiers de la démo, champ par champ. Les termes techniques sont définis dans le
 [glossaire](glossaire.md).
 
-Toutes les données sont **synthétiques** : générées par `uv run python -m frugal.data_gen`, identiques pour tout le
+Toutes les données sont **synthétiques** : générées par `python -m frugal.data_gen`, identiques pour tout le
 monde (graine 42). Les volumes indiqués sont ceux de `--scale 1`.
 
 | Fichier | Contenu | Produit par | Utilisé à l'étape |
@@ -22,11 +22,11 @@ monde (graine 42). Les volumes indiqués sont ceux de `--scale 1`.
 Pour voir les colonnes d'une table avec `frugal.sql` (SQLite) :
 
 ```bash
-uv run python -m frugal.sql "SELECT name, type FROM pragma_table_info('customers')"
+python -m frugal.sql "SELECT name, type FROM pragma_table_info('customers')"
 ```
 
 ```bash
-uv run python -m frugal.sql "SELECT name, type FROM pragma_table_info('scoring_features')" --max-rows 100
+python -m frugal.sql "SELECT name, type FROM pragma_table_info('scoring_features')" --max-rows 100
 ```
 
 Tables de `frugal.sql` : `customers`, `credits`, `payments` (base `data/frugal.sqlite`), `scoring_features` (fichier
@@ -240,7 +240,7 @@ Une ligne JSON par run, ajoutée par chaque commande de la démo. Les champs mar
 Exemple de lecture en SQL (les champs imbriqués se lisent avec `json_extract`) :
 
 ```bash
-uv run python -m frugal.sql "SELECT run_id, json_extract(params, '$.version') AS version, json_extract(metrics, '$.median_s') AS median_s, json_extract(metrics, '$.rows_scanned') AS rows_scanned FROM runs WHERE step = 'step1_pipeline'"
+python -m frugal.sql "SELECT run_id, json_extract(params, '$.version') AS version, json_extract(metrics, '$.median_s') AS median_s, json_extract(metrics, '$.rows_scanned') AS rows_scanned FROM runs WHERE step = 'step1_pipeline'"
 ```
 
 ---

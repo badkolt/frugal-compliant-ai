@@ -1,7 +1,7 @@
 """Step 4b - what does the context of a coding agent cost, and does it say what the tasks need?
 
-    uv run python agent_lab/measure_context.py                  # every variant found
-    uv run python agent_lab/measure_context.py my_context.md    # add your own file
+    python agent_lab/measure_context.py                  # every variant found
+    python agent_lab/measure_context.py my_context.md    # add your own file
 
 Variants:
     A_paste_everything   README + requirements + all source code (generated here, the "just paste the repo" habit)

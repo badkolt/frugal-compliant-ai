@@ -51,7 +51,7 @@ def pick_simplest(res, tolerance):                         # tolerance = quality
 Le découpage hors période : mois 1 à 19 pour apprendre, mois 20 à 24 pour tester.
 
 ```bash
-uv run python -m frugal.sql "SELECT snapshot_month <= 19 AS train, count(*) AS n_rows, round(avg(default_12m), 4) AS default_rate FROM scoring_features GROUP BY train ORDER BY train DESC"
+python -m frugal.sql "SELECT snapshot_month <= 19 AS train, count(*) AS n_rows, round(avg(default_12m), 4) AS default_rate FROM scoring_features GROUP BY train ORDER BY train DESC"
 ```
 
 ```
@@ -68,7 +68,7 @@ verrait pas cette dérive ; le test hors période, si.
 La variable qui triche, vue en SQL :
 
 ```bash
-uv run python -m frugal.sql "SELECT default_12m, round(avg(collections_flag_days), 1) AS avg_collections_days, round(avg(n_late_payments_12m), 2) AS avg_late_12m FROM scoring_features GROUP BY default_12m ORDER BY default_12m"
+python -m frugal.sql "SELECT default_12m, round(avg(collections_flag_days), 1) AS avg_collections_days, round(avg(n_late_payments_12m), 2) AS avg_late_12m FROM scoring_features GROUP BY default_12m ORDER BY default_12m"
 ```
 
 ```
@@ -86,7 +86,7 @@ elle n'existe pas encore. C'est une fuite.
 Question au public : « un Gini de 0,91 pour un score de crédit, vous le mettriez en production ? »
 
 ```bash
-uv run python -m frugal.model_select --baseline
+python -m frugal.model_select --baseline
 ```
 
 ```
@@ -98,7 +98,7 @@ baseline hgb, 240,000 rows x 80 features, random split: gini=0.913
 ### 3.3 Lancer la sélection honnête
 
 ```bash
-uv run python -m frugal.model_select
+python -m frugal.model_select
 ```
 
 La sortie a quatre blocs, à commenter un par un :
@@ -148,7 +148,7 @@ Toutes les configurations testées sont dans `results/model_selection.csv`. Le m
 sur toutes les lignes :
 
 ```bash
-uv run python -m frugal.sql "SELECT model, n_features, round(max(gini), 3) AS best_gini, round(min(fit_s), 3) AS fit_s FROM model_selection WHERE n_rows > 200000 AND config <> 'oot_with_leak' GROUP BY model, n_features ORDER BY model, n_features"
+python -m frugal.sql "SELECT model, n_features, round(max(gini), 3) AS best_gini, round(min(fit_s), 3) AS fit_s FROM model_selection WHERE n_rows > 200000 AND config <> 'oot_with_leak' GROUP BY model, n_features ORDER BY model, n_features"
 ```
 
 ```
@@ -177,7 +177,7 @@ et la commande de validation.
 ## 4. Valider dans le rapport
 
 ```bash
-uv run python -m frugal.report
+python -m frugal.report
 ```
 
 ```
@@ -190,7 +190,7 @@ uv run python -m frugal.report
   vs reference (all rows, all features): Gini 0.502, fit 1.30 s -> 3.1x less fit time
   excluded: ['collections_flag_days']
   run step2_model-20261112T182600671716 | code 6b7629f | data data-900324b1da
-  validated by: NOT VALIDATED -> uv run python -m frugal.trace validate <run_id> --by "Name, role"
+  validated by: NOT VALIDATED -> python -m frugal.trace validate <run_id> --by "Name, role"
 ```
 
 | Ligne | Ce qu'elle prouve | C'est validé si… |
@@ -205,11 +205,11 @@ uv run python -m frugal.report
 Pour un score de crédit (probablement à haut risque), **validez ce run** devant le public :
 
 ```bash
-uv run python -m frugal.trace list
+python -m frugal.trace list
 ```
 
 ```bash
-uv run python -m frugal.trace validate <run_id du step2_model> --by "Prénom Nom, rôle"
+python -m frugal.trace validate <run_id du step2_model> --by "Prénom Nom, rôle"
 ```
 
 Relancez `frugal.report` : la ligne `validated by` affiche le nom.
@@ -235,7 +235,7 @@ du run, et une personne nommée valide.
 
 ## 6. À vous (5 min)
 
-Passez `elbow_tolerance_gini` à `0.02` dans `requirements.yaml` et relancez `uv run python -m frugal.model_select`.
+Passez `elbow_tolerance_gini` à `0.02` dans `requirements.yaml` et relancez `python -m frugal.model_select`.
 Quel modèle est retenu ? Combien de temps d'entraînement économise-t-il, pour combien de points de Gini ? Qui doit décider ?
 
 <details><summary>Réponse attendue</summary>
@@ -244,7 +244,7 @@ Une régression logistique, 20 000 lignes, 10 variables : Gini 0,488, entraînem
 cher que le boosting retenu pour 1,8 point de Gini en moins. Plus simple à expliquer au conseiller. La tolérance est une
 décision métier et risques : combien vaut un point de Gini en pertes évitées ?
 
-**Remettez ensuite `0.01` et relancez `uv run python -m frugal.model_select`**, pour que le rapport et les tests portent
+**Remettez ensuite `0.01` et relancez `python -m frugal.model_select`**, pour que le rapport et les tests portent
 sur le modèle de référence.
 </details>
 

@@ -1,6 +1,6 @@
 """Step 5 - the numbers for ``fiche.md``, read from the run log (never typed by hand).
 
-    uv run python -m frugal.report
+    python -m frugal.report
 
 For each step, the last logged run: what it cost, what quality it reached, against the
 thresholds of ``requirements.yaml``, and whether a named person validated it.
@@ -16,7 +16,7 @@ def _fmt(run: dict | None) -> str:
     if run is None:
         return "  (no run logged yet)"
     v = validations().get(run["run_id"])
-    who = v or "NOT VALIDATED -> uv run python -m frugal.trace validate <run_id> --by \"Name, role\""
+    who = v or "NOT VALIDATED -> python -m frugal.trace validate <run_id> --by \"Name, role\""
     return f"  run {run['run_id']} | code {run['code_version']} | data {run['data_version']}\n  validated by: {who}"
 
 
@@ -62,7 +62,7 @@ def main() -> None:
         print(f"  excluded: {m.get('excluded_features')}")
     print(_fmt(m))
 
-    print("\n3. Guard - `uv run pytest -m perf` (run it; budgets in requirements.yaml)")
+    print("\n3. Guard - `pytest -m perf` (run it; budgets in requirements.yaml)")
 
     print("\n4a. Adviser assistant (RAG)")
     r = last_run("step4_rag")

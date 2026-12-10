@@ -10,10 +10,10 @@ Business rules (fixed, checked by the tests):
 - delay_days = max(0, paid_date or REF_DATE - due_date) (D3 gives negative raw delays);
 - payments due after REF_DATE are excluded.
 
-    uv run python -m frugal.pipeline --version slow            # the starting point
-    uv run python -m frugal.pipeline --version fast            # the optimised version
-    uv run python -m frugal.pipeline --compare                 # slow and fast outputs side by side
-    uv run python -m cProfile -s cumtime -m frugal.pipeline --version slow --repeats 1
+    python -m frugal.pipeline --version slow            # the starting point
+    python -m frugal.pipeline --version fast            # the optimised version
+    python -m frugal.pipeline --compare                 # slow and fast outputs side by side
+    python -m cProfile -s cumtime -m frugal.pipeline --version slow --repeats 1
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 """Step 2 - choose the default-risk model by cost AND quality.
 
-    uv run python -m frugal.model_select --baseline   # the starting point: all data, all features, random split
-    uv run python -m frugal.model_select              # honest selection + MODEL_CARD.md + trace
+    python -m frugal.model_select --baseline   # the starting point: all data, all features, random split
+    python -m frugal.model_select              # honest selection + MODEL_CARD.md + trace
 
 Selection rule (``requirements.yaml``): among the configurations whose out-of-time
 Gini is within ``elbow_tolerance_gini`` of the best one, keep the SIMPLEST
@@ -194,7 +194,7 @@ def write_model_card(sel: dict, record: dict, path: Path = ROOT / "MODEL_CARD.md
                    "Gradient boosting : moins lisible qu'une régression ; expliquer les principaux facteurs au conseiller.")
     path.write_text(f"""# Model card – score de risque de défaut Acme Crédit
 
-> Générée par `uv run python -m frugal.model_select` le {date.today()} ; les sections marquées ✍️ sont écrites par des personnes.
+> Générée par `python -m frugal.model_select` le {date.today()} ; les sections marquées ✍️ sont écrites par des personnes.
 > Run `{record['run_id']}` dans `trace/runs.jsonl`.
 
 ## Usage prévu
@@ -249,7 +249,7 @@ Le conseiller voit la classe de score et ses trois principaux facteurs, et peut 
 
 ## Validation ✍️
 Validé par : `{record['validated_by']}` – à remplacer par nom, rôle, date
-(`uv run python -m frugal.trace validate {record['run_id']} --by "Prénom Nom, rôle"`).
+(`python -m frugal.trace validate {record['run_id']} --by "Prénom Nom, rôle"`).
 """, encoding="utf-8")
 
 

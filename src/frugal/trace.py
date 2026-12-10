@@ -7,8 +7,8 @@ code*, *which model and parameters*, *which metrics*, and *who validated*.
     from frugal.trace import log_run
     log_run("step2_model", model="logreg", params={...}, metrics={...})
 
-    uv run python -m frugal.trace list                                   # runs and their validation
-    uv run python -m frugal.trace validate <run_id> --by "Name, role"    # human validation
+    python -m frugal.trace list                                   # runs and their validation
+    python -m frugal.trace validate <run_id> --by "Name, role"    # human validation
 
 The mandatory fields are listed in ``requirements.yaml`` (``trace.required_fields``);
 ``log_run`` refuses a record that misses one.
@@ -123,7 +123,7 @@ def validations(path: Path = RUNS) -> dict[str, str]:
 
 
 def main(argv: list[str] | None = None) -> None:
-    """``uv run python -m frugal.trace validate <run_id> --by "Name, role" [--note "..."]``"""
+    """``python -m frugal.trace validate <run_id> --by "Name, role" [--note "..."]``"""
     import argparse
 
     ap = argparse.ArgumentParser(description="Run log - record a human validation")
@@ -141,7 +141,7 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"{r['run_id']:<45} {done.get(r['run_id'], 'not validated')}")
         return
     if args.run_id not in {r["run_id"] for r in read_runs()}:
-        raise SystemExit(f"unknown run_id {args.run_id} (see: uv run python -m frugal.trace list)")
+        raise SystemExit(f"unknown run_id {args.run_id} (see: python -m frugal.trace list)")
     log_run("validation", validated_by=args.by, validates=args.run_id, note=args.note)
     print(f"{args.run_id} validated by {args.by}")
 

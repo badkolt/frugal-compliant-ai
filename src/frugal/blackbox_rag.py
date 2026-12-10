@@ -1,6 +1,6 @@
 """Toy RAG server for step 4a - the "adviser assistant". Participants treat it as a black box.
 
-    uv run python -m frugal.blackbox_rag            # http://127.0.0.1:8765
+    python -m frugal.blackbox_rag            # http://127.0.0.1:8765
 
 POST /ask  {"question": str, "filters": {"doc_type": str, "updated_after": "YYYY-MM-DD"}, "top_k": int?}
 -> {"answer", "sources": [{doc_id, chunk_id, score, text, updated}], "usage", "latency_ms"}

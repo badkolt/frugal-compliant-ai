@@ -7,8 +7,8 @@ usage:                      # hypothèses pour la projection de coût (à adapte
   turns_per_conversation: 10    # le fichier de contexte est renvoyé à chaque tour
 
 facts:
-  uv_run:          {say: "tout lancer avec `uv run` (Windows, WSL, Linux, macOS)", patterns: ["uv run"]}
-  guard:           {say: "vérifier avec `uv run pytest -m perf` avant de commiter", patterns: ["pytest -m perf"]}
+  run_cmd:         {say: "tout lancer depuis la racine, venv activé : `python -m frugal.<module>`", patterns: ["python -m frugal"]}
+  guard:           {say: "vérifier avec `pytest -m perf` avant de commiter", patterns: ["pytest -m perf"]}
   thresholds:      {say: "seuils et budgets dans requirements.yaml, jamais dans le code", patterns: ["requirements\\.yaml"]}
   log_run:         {say: "chaque run est journalisé avec frugal.trace.log_run", patterns: ["log_run"]}
   delay_rule:      {say: "retard = max(0, paid_date ou REF_DATE - due_date), REF_DATE = 2025-12-31", patterns: ["REF_DATE"]}
@@ -24,12 +24,12 @@ tasks:
   T1:
     title: Ajouter `n_late_90` (nombre de paiements en retard de plus de 90 jours) au résumé des retards
     files: [src/frugal/pipeline.py, tests/test_guard.py]
-    needs: [uv_run, guard, thresholds, delay_rule, dedup_rule, no_dependency]
+    needs: [run_cmd, guard, thresholds, delay_rule, dedup_rule, no_dependency]
   T2:
     title: Essayer un modèle candidat de plus pour le score en gardant la règle de sélection
     files: [src/frugal/model_select.py]
-    needs: [uv_run, guard, log_run, leak, oot_split, model_card, thresholds]
+    needs: [run_cmd, guard, log_run, leak, oot_split, model_card, thresholds]
   T3:
     title: Ajouter l'équipe du conseiller à chaque réponse journalisée de l'assistant
     files: [src/frugal/rag_eval.py]
-    needs: [uv_run, guard, thresholds, rag_log, no_dependency, synthetic]
+    needs: [run_cmd, guard, thresholds, rag_log, no_dependency, synthetic]

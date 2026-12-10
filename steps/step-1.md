@@ -95,7 +95,7 @@ Trois tables liées : un client a des crédits, un crédit a des paiements (une 
 **SQLite** `data/frugal.sqlite`, que l'outil `frugal.sql` interroge.
 
 ```bash
-uv run python -m frugal.sql "SELECT * FROM customers LIMIT 5"
+python -m frugal.sql "SELECT * FROM customers LIMIT 5"
 ```
 
 ```
@@ -106,7 +106,7 @@ uv run python -m frugal.sql "SELECT * FROM customers LIMIT 5"
 ```
 
 ```bash
-uv run python -m frugal.sql "SELECT * FROM payments LIMIT 5"
+python -m frugal.sql "SELECT * FROM payments LIMIT 5"
 ```
 
 ```
@@ -124,7 +124,7 @@ dit `SCAN` : SQLite parcourt la table, mais s'arrête dès 5 lignes trouvées (`
 ### 3.2 CSV ou Parquet : le même calcul, deux formats
 
 ```bash
-uv run python -m frugal.formats
+python -m frugal.formats
 ```
 
 ```
@@ -145,7 +145,7 @@ que `amount_due` (2,7 Mo, **100 fois moins**), et compter ne lit aucune donnée.
 Clients en double (même identifiant, deux fiches) :
 
 ```bash
-uv run python -m frugal.sql "SELECT customer_id, count(*) AS n_rows FROM customers GROUP BY customer_id HAVING count(*) > 1 ORDER BY customer_id LIMIT 5"
+python -m frugal.sql "SELECT customer_id, count(*) AS n_rows FROM customers GROUP BY customer_id HAVING count(*) > 1 ORDER BY customer_id LIMIT 5"
 ```
 
 ```
@@ -157,7 +157,7 @@ uv run python -m frugal.sql "SELECT customer_id, count(*) AS n_rows FROM custome
 Le client 12204 a déménagé : la règle métier dit de garder la fiche la plus récente (Pays de la Loire, pas la Corse).
 
 ```bash
-uv run python -m frugal.sql "SELECT * FROM customers WHERE customer_id = 12204"
+python -m frugal.sql "SELECT * FROM customers WHERE customer_id = 12204"
 ```
 
 ```
@@ -169,7 +169,7 @@ uv run python -m frugal.sql "SELECT * FROM customers WHERE customer_id = 12204"
 Paiements rattachés à un crédit qui n'existe pas (à ignorer) :
 
 ```bash
-uv run python -m frugal.sql "SELECT count(*) AS orphan_payments FROM payments p WHERE NOT EXISTS (SELECT 1 FROM credits c WHERE c.credit_id = p.credit_id)"
+python -m frugal.sql "SELECT count(*) AS orphan_payments FROM payments p WHERE NOT EXISTS (SELECT 1 FROM credits c WHERE c.credit_id = p.credit_id)"
 ```
 
 ```
@@ -185,7 +185,7 @@ lieu de parcourir les 300 000 crédits. Sans index, la même requête parcourrai
 Le volume par région (la démo travaille sur la Corse, ≈ 3 000 clients, pour que la version lente tienne en 30 s) :
 
 ```bash
-uv run python -m frugal.sql "SELECT region, count(DISTINCT customer_id) AS n_customers FROM customers GROUP BY region ORDER BY n_customers DESC LIMIT 5"
+python -m frugal.sql "SELECT region, count(DISTINCT customer_id) AS n_customers FROM customers GROUP BY region ORDER BY n_customers DESC LIMIT 5"
 ```
 
 ### 3.4 Lancer la version lente et lire où part le temps
@@ -193,7 +193,7 @@ uv run python -m frugal.sql "SELECT region, count(DISTINCT customer_id) AS n_cus
 Question au public avant de lancer : « qu'est-ce qui coûte le plus : lire les CSV, la boucle, ou le calcul ligne par ligne ? »
 
 ```bash
-uv run python -m frugal.pipeline --version slow
+python -m frugal.pipeline --version slow
 ```
 
 La sortie a trois blocs : **OUTPUT** (le résultat), **COST** (ce qu'il a coûté), **QUALITY** (est-il juste ?).
@@ -215,7 +215,7 @@ pour n'en garder que ceux d'un client : avec ≈ 3 000 clients, environ **17 mil
 ### 3.5 Lancer la version rapide
 
 ```bash
-uv run python -m frugal.pipeline --version fast
+python -m frugal.pipeline --version fast
 ```
 
 ```
@@ -239,7 +239,7 @@ QUALITY - compared with an independent reference implementation (3,041 customers
 ### 3.6 Voir les deux résultats côte à côte
 
 ```bash
-uv run python -m frugal.pipeline --compare
+python -m frugal.pipeline --compare
 ```
 
 **À lire :** les 5 premiers clients, version lente et version rapide sur la même ligne, puis
@@ -251,7 +251,7 @@ uv run python -m frugal.pipeline --compare
 Chaque lancement a ajouté une ligne au journal `trace/runs.jsonl`. Pour la lire en SQL :
 
 ```bash
-uv run python -m frugal.sql "SELECT timestamp, json_extract(params, '$.version') AS version, json_extract(metrics, '$.median_s') AS median_s, json_extract(metrics, '$.rows_scanned') AS rows_scanned, json_extract(metrics, '$.same_as_reference') AS same, code_version, data_version FROM runs WHERE step = 'step1_pipeline' ORDER BY timestamp DESC LIMIT 5"
+python -m frugal.sql "SELECT timestamp, json_extract(params, '$.version') AS version, json_extract(metrics, '$.median_s') AS median_s, json_extract(metrics, '$.rows_scanned') AS rows_scanned, json_extract(metrics, '$.same_as_reference') AS same, code_version, data_version FROM runs WHERE step = 'step1_pipeline' ORDER BY timestamp DESC LIMIT 5"
 ```
 
 ```
@@ -286,7 +286,7 @@ Une ligne complète du journal, commentée :
 ## 4. Valider dans le rapport
 
 ```bash
-uv run python -m frugal.report
+python -m frugal.report
 ```
 
 ```
@@ -295,7 +295,7 @@ uv run python -m frugal.report
   after : 0.030 s, 105,927 rows read, 22 MB
   gain  : 933x faster, 57x fewer rows read, same result: True
   run step1_pipeline-20261112T183151673804 | code b48ae7a | data data-900324b1da
-  validated by: NOT VALIDATED -> uv run python -m frugal.trace validate <run_id> --by "Name, role"
+  validated by: NOT VALIDATED -> python -m frugal.trace validate <run_id> --by "Name, role"
 ```
 
 | Ligne | Ce qu'elle prouve | C'est validé si… |
@@ -328,11 +328,11 @@ Le facteur exact varie selon la machine (de ×600 à ×1 000) : seul l'ordre de 
 Un collègue « simplifie » le dédoublonnage des clients. On simule son code, puis on compare :
 
 ```bash
-FRUGAL_REGRESSION=dedup uv run python -m frugal.pipeline --version fast --no-trace
+FRUGAL_REGRESSION=dedup python -m frugal.pipeline --version fast --no-trace
 ```
 
 ```bash
-uv run python -m frugal.pipeline --compare
+python -m frugal.pipeline --compare
 ```
 
 Est-ce plus rapide ? Le résultat est-il identique ? Pourquoi est-ce grave pour un score de crédit ?
@@ -350,7 +350,7 @@ et `--compare` affiche `Identical rows: 3,041 / 3,054 (DIFFERENT)`. Le client 12
 la Loire, mais la version « simplifiée » garde aussi sa vieille fiche Corse. Le score recevrait de mauvaises données
 **sans aucun message d'erreur** : seule la comparaison à une référence le révèle.
 
-Pour revenir à un résultat correct : `uv run python -m frugal.pipeline --version fast`.
+Pour revenir à un résultat correct : `python -m frugal.pipeline --version fast`.
 </details>
 
 ---

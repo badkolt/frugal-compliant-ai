@@ -33,7 +33,7 @@ D'où vient chaque section de la fiche :
 | 4. Budget de ressources | les lignes `before` / `after` du rapport, et le bloc `budgets` |
 | 5. Les trois questions | la section 5 de chaque guide d'étape |
 | 6. Traces | `trace/runs.jsonl`, `trace/rag_answers.jsonl`, `MODEL_CARD.md`, `hooks/pre-commit` |
-| 7. Validation humaine | `uv run python -m frugal.trace list` |
+| 7. Validation humaine | `python -m frugal.trace list` |
 
 ## 3. Pas à pas
 
@@ -43,33 +43,33 @@ Le rapport prend le dernier run de chaque étape. Pour que tous les chiffres vie
 étapes dans l'ordre :
 
 ```bash
-uv run python -m frugal.pipeline --version slow
+python -m frugal.pipeline --version slow
 ```
 
 ```bash
-uv run python -m frugal.pipeline --version fast
+python -m frugal.pipeline --version fast
 ```
 
 ```bash
-uv run python -m frugal.model_select --baseline
+python -m frugal.model_select --baseline
 ```
 
 ```bash
-uv run python -m frugal.model_select
+python -m frugal.model_select
 ```
 
 ```bash
-uv run python -m frugal.rag_eval
+python -m frugal.rag_eval
 ```
 
 ```bash
-uv run python agent_lab/measure_context.py
+python agent_lab/measure_context.py
 ```
 
 Puis le garde-fou complet (pipeline, modèle, RAG, contexte de l'agent) :
 
 ```bash
-uv run pytest -m perf
+pytest -m perf
 ```
 
 ```
@@ -79,7 +79,7 @@ uv run pytest -m perf
 ### 3.2 Lire le rapport complet
 
 ```bash
-uv run python -m frugal.report
+python -m frugal.report
 ```
 
 **À lire :** l'en-tête donne la `data_version` actuelle ; chaque bloc donne l'avant / après, les `[OK]` / `[KO]`,
@@ -89,7 +89,7 @@ la version du code et des données, et qui a validé. Le mode de lecture est dé
 ### 3.3 Valider les runs devant le public
 
 ```bash
-uv run python -m frugal.trace list
+python -m frugal.trace list
 ```
 
 ```
@@ -100,10 +100,10 @@ step1_pipeline-20261112T183151673804          not validated
 Vos identifiants seront différents : copiez celui du `step2_model` affiché par la commande précédente.
 
 ```bash
-uv run python -m frugal.trace validate <run_id du step2_model> --by "Prénom Nom, rôle"
+python -m frugal.trace validate <run_id du step2_model> --by "Prénom Nom, rôle"
 ```
 
-Relancez `uv run python -m frugal.report` : la ligne `validated by` affiche le nom.
+Relancez `python -m frugal.report` : la ligne `validated by` affiche le nom.
 
 **À dire :** « un run n'est pas validé tant qu'une personne nommée ne l'a pas dit ; c'est le contrôle humain, et il est
 tracé ».
@@ -111,7 +111,7 @@ tracé ».
 ### 3.4 Retrouver une validation en SQL
 
 ```bash
-uv run python -m frugal.sql "SELECT run_id, step, code_version, validated_by FROM runs ORDER BY timestamp DESC LIMIT 5"
+python -m frugal.sql "SELECT run_id, step, code_version, validated_by FROM runs ORDER BY timestamp DESC LIMIT 5"
 ```
 
 **À lire :** la validation est une ligne du journal (`step = validation`) : on sait qui a validé quel run, et quand.
@@ -122,7 +122,7 @@ Section par section, en recopiant les chiffres du rapport. Exemple pour la secti
 
 | Étape | Ressource | Avant | Après | Budget | Levier |
 |---|---|---|---|---|---|
-| 1. Pipeline | temps ; lignes lues | 25 s ; 6,1 M | 0,03 s ; 0,3 M | ≤ 5× la référence ; ≤ 10 % des lignes | une requête, Parquet, filtrer avant de joindre |
+| 1. Pipeline | temps ; lignes lues | 28 s ; 6,1 M | 0,03 s ; 0,1 M | ≤ 5× la référence ; ≤ 10 % des lignes | une requête, Parquet, filtrer avant de joindre |
 | 2. Score | variables ; entraînement | 79 ; 1,6 s | 10 ; 0,5 s | ≤ 20 variables ; ≤ 3 s | le plus simple à 1 point de Gini |
 | 4a. Assistant | tokens / question | 882 (0 % ok) | 468 (92 % ok) | ≤ 500 | questions précises, filtres, 3 sources |
 | 4b. Agent | tokens de contexte / tour | ~33 000 | ~430 | ≤ 800 | `AGENTS.md` court et versionné |
@@ -133,9 +133,9 @@ La fiche est complète quand :
 
 | Vérification | Où |
 |---|---|
-| tous les blocs du rapport sont remplis, avec la même `code` et la même `data` | `uv run python -m frugal.report` |
+| tous les blocs du rapport sont remplis, avec la même `code` et la même `data` | `python -m frugal.report` |
 | toutes les lignes de seuil sont `[OK]` | idem |
-| le garde-fou est vert | `uv run pytest -m perf` → `13 passed` |
+| le garde-fou est vert | `pytest -m perf` → `13 passed` |
 | au moins le run du score est validé par une personne nommée | `validated by:` dans le rapport |
 | chaque chiffre de `fiche.md` se retrouve dans le rapport | relecture croisée |
 
@@ -145,7 +145,7 @@ Le détail, levier par levier, est dans la [synthèse](synthese.md).
 
 | Étape | Ressource économisée | Était-elle nécessaire ? | Risque, et sa parade |
 |---|---|---|---|
-| 1. Pipeline | temps ×1 000, données lues ÷ 20 | non : 17 milliards de lignes parcourues pour 3 000 clients | changer une règle métier → comparaison à une référence |
+| 1. Pipeline | temps ×900, lignes lues ÷ 57 | non : 17 milliards de lignes parcourues pour 3 000 clients | changer une règle métier → comparaison à une référence |
 | 2. Modèle | 69 variables, entraînement ÷ 3 | non : le Gini plafonne à 10 variables | sous-apprendre un segment → test hors période, seuil de Gini |
 | 3. Garde-fou | les régressions futures | oui : sans test, le gain ne survit pas | tests instables → budgets relatifs et déterministes |
 | 4a. RAG | tokens par bonne réponse ÷ 2,6 | non : les sources 4 à 6 n'étaient jamais lues | rater un document → seuil de taux de succès testé |

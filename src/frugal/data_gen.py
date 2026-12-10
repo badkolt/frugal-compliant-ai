@@ -2,8 +2,8 @@
 
 Usage::
 
-    uv run python -m frugal.data_gen --scale 1             # everything (~1 min, ~2 GB RAM, ~1 GB on disk)
-    uv run python -m frugal.data_gen --scale 0.2 --only relational
+    python -m frugal.data_gen --scale 1             # everything (~1 min, ~2 GB RAM, ~1 GB on disk)
+    python -m frugal.data_gen --scale 0.2 --only relational
 
 Writes the relational tables three times: Parquet (columnar, read by the fast pipeline),
 CSV (what an extraction often delivers; the step-1 starting pipeline reads them, slowly on

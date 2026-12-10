@@ -72,7 +72,7 @@ def diagnose(hit, facts_found):
 Question au public : « sur 12 questions vagues, combien obtiennent une bonne réponse ? »
 
 ```bash
-uv run python -m frugal.rag_eval --formulation vague
+python -m frugal.rag_eval --formulation vague
 ```
 
 ```
@@ -86,12 +86,12 @@ vague             0.5        0.0  0.0              882.42               1784
 
 **À lire :** le bon document n'est trouvé qu'une fois sur deux, et **aucune** réponse n'est complète, pour 882 tokens
 par question. (Le serveur RAG démarre tout seul ; pour le voir tourner, lancez
-`uv run python -m frugal.blackbox_rag` dans un autre terminal avant.)
+`python -m frugal.blackbox_rag` dans un autre terminal avant.)
 
 ### 3.2 Toutes les formulations
 
 ```bash
-uv run python -m frugal.rag_eval
+python -m frugal.rag_eval
 ```
 
 ```
@@ -119,7 +119,7 @@ Lancez toujours cette commande complète en dernier : le rapport lit le dernier 
 ### 3.3 Le détail par question, en SQL
 
 ```bash
-uv run python -m frugal.sql "SELECT qid, formulation, diagnosis, prompt_tokens, sources FROM rag_grid WHERE qid IN ('Q01', 'Q02') ORDER BY qid, formulation"
+python -m frugal.sql "SELECT qid, formulation, diagnosis, prompt_tokens, sources FROM rag_grid WHERE qid IN ('Q01', 'Q02') ORDER BY qid, formulation"
 ```
 
 ```
@@ -141,7 +141,7 @@ Q02 precise_filter_small_k generation            705  PROC-SURENDETTEMENT PROC-R
 « Pourquoi l'assistant a-t-il donné ce tarif ? » Le journal des réponses permet de le dire :
 
 ```bash
-uv run python -m frugal.sql "SELECT timestamp, question, filters, sources, answer FROM rag_answers WHERE qid = 'Q01' AND top_k = 3 ORDER BY timestamp DESC LIMIT 1"
+python -m frugal.sql "SELECT timestamp, question, filters, sources, answer FROM rag_answers WHERE qid = 'Q01' AND top_k = 3 ORDER BY timestamp DESC LIMIT 1"
 ```
 
 ```
@@ -157,7 +157,7 @@ qu'il faut pour expliquer la réponse à un conseiller ou à un auditeur.
 ## 4. Valider dans le rapport
 
 ```bash
-uv run python -m frugal.report
+python -m frugal.report
 ```
 
 ```
@@ -174,12 +174,12 @@ uv run python -m frugal.report
 | `facts` de la dernière ligne | ≥ 0,9 (`quality.rag.min_key_facts_found`) |
 | `prompt tokens/question` de la dernière ligne | ≤ 500 (`budgets.rag.max_prompt_tokens_mean`) |
 | `tokens per ok answer` | il baisse de ligne en ligne : chaque réponse utile coûte moins cher |
-| les 4 lignes présentes | sinon relancez `uv run python -m frugal.rag_eval` sans option |
+| les 4 lignes présentes | sinon relancez `python -m frugal.rag_eval` sans option |
 
 Le garde-fou de l'étape 3 couvre aussi le RAG. Simulez un collègue qui pense que « plus de contexte ne peut pas nuire » :
 
 ```bash
-FRUGAL_REGRESSION=top_k uv run pytest -m perf
+FRUGAL_REGRESSION=top_k pytest -m perf
 ```
 
 ```
@@ -262,14 +262,14 @@ Tokens par semaine = tokens du fichier × 6 développeurs × 15 conversations ×
 Question au public : « coller tout le dépôt pour que l'agent sache tout : combien de tokens par semaine pour 6 personnes ? »
 
 ```bash
-uv run python agent_lab/measure_context.py
+python agent_lab/measure_context.py
 ```
 
 ```
                     tokens   T1   T2   T3 coverage tokens_per_week  within_budget
-A_paste_everything   33495  83% 100%  83%      83%      30,145,500          False
+A_paste_everything   33390  83% 100%  83%      83%      30,051,000          False
 B_long_handwritten    1796  67%  29%  50%      29%       1,616,400          False
-AGENTS.md              426 100% 100% 100%     100%         383,400           True
+AGENTS.md              421 100% 100% 100%     100%         378,900           True
 
 A_paste_everything does not say:
   - aucune nouvelle dépendance sans l'accord de l'équipe
@@ -303,9 +303,9 @@ Commandes, règles métier, règles de trace, style. Que des faits : ni historiq
 
 ```
 4b. Coding agent context
-  A_paste_everything      33,495 tokens | coverage 83% |   30,145,500 tokens/week
+  A_paste_everything      33,390 tokens | coverage 83% |   30,051,000 tokens/week
   B_long_handwritten       1,796 tokens | coverage 29% |    1,616,400 tokens/week
-  AGENTS.md                  426 tokens | coverage 100% |      383,400 tokens/week
+  AGENTS.md                  421 tokens | coverage 100% |      378,900 tokens/week
 ```
 
 | Ce qu'on lit | C'est validé si… |
@@ -315,7 +315,7 @@ Commandes, règles métier, règles de trace, style. Que des faits : ni historiq
 | `tokens/week` | `AGENTS.md` est la ligne la plus basse **et** couvre tout |
 
 Le garde-fou : `tests/test_agent_context.py` échoue si `AGENTS.md` dépasse 800 tokens ou oublie un fait. Il fait partie
-de `uv run pytest -m perf`.
+de `pytest -m perf`.
 
 ## 5. La plus-value frugale
 
@@ -339,14 +339,14 @@ même garde-fou que le reste.
 Écrivez votre propre fichier de contexte (par exemple `mon_contexte.md`) et mesurez-le :
 
 ```bash
-uv run python agent_lab/measure_context.py mon_contexte.md
+python agent_lab/measure_context.py mon_contexte.md
 ```
 
 Sous 800 tokens ? Toutes les tâches couvertes ?
 
 <details><summary>Réponse attendue</summary>
 
-Comparez avec `AGENTS.md` : commandes (`uv run`, `pytest -m perf`), pas de nouvelle dépendance, seuils dans
+Comparez avec `AGENTS.md` : commandes (`python -m frugal…`, `pytest -m perf`), pas de nouvelle dépendance, seuils dans
 `requirements.yaml`, règles du pipeline, découpage hors période, variable interdite, régénération de la model card,
 traces. Le cache de prompt réduit le prix d'un contexte répété, mais pas la place qu'il occupe ni son obsolescence.
 </details>

@@ -1,8 +1,8 @@
 """Step 4a - evaluate the adviser assistant (a RAG we cannot open) and spend fewer tokens.
 
-    uv run python -m frugal.blackbox_rag                        # terminal 1 (else started automatically)
-    uv run python -m frugal.rag_eval --formulation vague        # how advisers ask today
-    uv run python -m frugal.rag_eval --formulation all          # vague / precise / precise+filter / +small top_k
+    python -m frugal.blackbox_rag                        # terminal 1 (else started automatically)
+    python -m frugal.rag_eval --formulation vague        # how advisers ask today
+    python -m frugal.rag_eval --formulation all          # vague / precise / precise+filter / +small top_k
 
 For each golden question: is the expected document among the sources (hit)? which
 key facts are in the answer? how many prompt tokens? Diagnosis:

@@ -1,6 +1,6 @@
 """Step 4a - talk to a RAG through one normalised interface (stdlib only).
 
-Default: the local toy server ``uv run python -m frugal.blackbox_rag`` (started
+Default: the local toy server ``python -m frugal.blackbox_rag`` (started
 automatically in the background if nothing answers).
 Real internal RAG: set RAG_URL, and RAG_FIELD_MAP if its response schema differs, e.g.
     RAG_FIELD_MAP={"answer": "result.text", "sources": "result.documents", "usage": "meta.usage",
@@ -48,7 +48,7 @@ def ensure_server() -> None:
             return
         except OSError:
             continue
-    raise RuntimeError("toy RAG did not start: run `uv run python -m frugal.blackbox_rag` in another terminal")
+    raise RuntimeError("toy RAG did not start: run `python -m frugal.blackbox_rag` in another terminal")
 
 
 def ask(question: str, filters: dict | None = None, top_k: int | None = None) -> dict:

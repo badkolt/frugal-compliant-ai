@@ -75,7 +75,7 @@ Changer un seuil, c'est donc modifier une ligne de `requirements.yaml` : le code
 ### 3.1 Générer les données (si ce n'est pas déjà fait)
 
 ```bash
-uv run python -m frugal.data_gen --scale 1
+python -m frugal.data_gen --scale 1
 ```
 
 **À lire :** le nombre de lignes générées et la `data_version`. Cette empreinte des données est notée dans chaque trace :
@@ -84,7 +84,7 @@ on saura toujours sur quelles données un résultat a été obtenu.
 ### 3.2 Voir les données d'un coup d'œil
 
 ```bash
-uv run python -m frugal.sql "SELECT 'customers' AS table_name, count(*) AS n_rows FROM customers UNION ALL SELECT 'credits', count(*) FROM credits UNION ALL SELECT 'payments', count(*) FROM payments"
+python -m frugal.sql "SELECT 'customers' AS table_name, count(*) AS n_rows FROM customers UNION ALL SELECT 'credits', count(*) FROM credits UNION ALL SELECT 'payments', count(*) FROM payments"
 ```
 
 ```
@@ -127,7 +127,7 @@ Montrer le bloc `quality` et demander : « quel Gini hors période accepteriez-v
 ### 3.5 Vérifier que le code lit bien le fichier
 
 ```bash
-uv run python -c "from frugal.config import get; print(get('quality.score.min_gini_oot'))"
+python -c "from frugal.config import get; print(get('quality.score.min_gini_oot'))"
 ```
 
 ```

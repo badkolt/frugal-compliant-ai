@@ -1,4 +1,4 @@
-"""Step 3 - quality and performance guard. Run: uv run pytest -m perf -v
+"""Step 3 - quality and performance guard. Run: pytest -m perf -v
 
 Every threshold comes from requirements.yaml. Design choices:
 - time is RELATIVE to a fixed reference query run in the same job (median of 5), so a
@@ -7,8 +7,8 @@ Every threshold comes from requirements.yaml. Design choices:
 - a quality test sits next to every performance test: a faster result that is wrong
   (or a cheaper model below the threshold) must fail too.
 
-Try it: FRUGAL_REGRESSION=apply uv run pytest -m perf   (slower, same result)
-        FRUGAL_REGRESSION=dedup uv run pytest -m perf   (faster-looking, wrong result)
+Try it: FRUGAL_REGRESSION=apply pytest -m perf   (slower, same result)
+        FRUGAL_REGRESSION=dedup pytest -m perf   (faster-looking, wrong result)
 """
 
 import json
@@ -60,7 +60,7 @@ def test_pipeline_peak_memory(data):
 def chosen_model():
     run = last_run("step2_model")
     if run is None:
-        pytest.skip("no model selected yet: uv run python -m frugal.model_select")
+        pytest.skip("no model selected yet: python -m frugal.model_select")
     return run
 
 
@@ -104,7 +104,7 @@ def test_every_run_is_traced_with_required_fields():
 
 def test_model_card_matches_last_run(chosen_model):
     path = ROOT / "MODEL_CARD.md"
-    assert path.exists(), "no MODEL_CARD.md: uv run python -m frugal.model_select generates it"
+    assert path.exists(), "no MODEL_CARD.md: python -m frugal.model_select generates it"
     card = path.read_text(encoding="utf-8")
     assert chosen_model["run_id"] in card, "MODEL_CARD.md is older than the last model run: regenerate it"
     assert pd.notna(chosen_model["metrics"]["gini"])

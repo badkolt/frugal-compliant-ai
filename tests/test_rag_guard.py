@@ -2,7 +2,7 @@
 
 Runs the golden questions with the recommended way of asking (precise question, filter,
 small top_k) against the toy RAG in-process (no server, no log). Thresholds: requirements.yaml.
-Try it: FRUGAL_REGRESSION=top_k uv run pytest -m perf
+Try it: FRUGAL_REGRESSION=top_k pytest -m perf
 """
 
 import pandas as pd

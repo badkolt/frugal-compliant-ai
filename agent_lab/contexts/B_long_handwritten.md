@@ -42,8 +42,8 @@ c'est pertinent. Merci de ne pas écrire de fonctions trop longues. Merci d'util
 Merci d'éviter les variables globales. Merci d'écrire des commentaires quand le code n'est pas évident, mais
 d'éviter ceux qui répètent simplement le code. Merci de préférer la lisibilité à l'astuce. Merci de vérifier que
 votre code fonctionne sous Windows, macOS et Linux, car les membres de l'équipe utilisent des systèmes différents.
-Merci de toujours lancer le code depuis la racine du projet avec `uv run`, par exemple
-`uv run python -m frugal.pipeline`. Merci de ne pas utiliser de commandes propres à bash dans les instructions
+Merci de toujours lancer le code depuis la racine du projet avec l'environnement virtuel activé, par exemple
+`python -m frugal.pipeline`. Merci de ne pas utiliser de commandes propres à bash dans les instructions
 que vous donnez, car certains collègues sont sous Windows.
 
 Nous aimons les petits commits avec des messages clairs. Nous aimons les pull requests qui font une seule chose.
@@ -58,7 +58,7 @@ aucun client réel. Merci néanmoins de les traiter comme si elles étaient rée
 prenons ici sont celles que nous aurons sur des données réelles. Rien ne doit quitter la machine : n'envoyez pas
 de données vers des services externes, ne les collez pas dans des outils en ligne et ne les téléversez nulle part.
 
-Les données sont générées avec `uv run python -m frugal.data_gen --scale 1`. Elles contiennent des clients, des
+Les données sont générées avec `python -m frugal.data_gen --scale 1`. Elles contiennent des clients, des
 crédits et des paiements, une table de scoring et un corpus de procédures internes. Certains défauts ont été
 injectés volontairement pour rendre les exercices réalistes : clients en double, revenus manquants, paiements
 enregistrés longtemps avant leur échéance, paiements orphelins dont le crédit n'existe pas, et ainsi de suite.
@@ -88,7 +88,7 @@ suffisamment proche de la meilleure.
 
 Merci d'écrire des tests pour tout. Les tests sont dans le dossier `tests`. Merci de les lancer avant de commiter.
 Nous utilisons pytest. Certains tests vérifient la performance et la qualité ; vous pouvez les lancer avec
-`uv run pytest -m perf`. Merci de ne pas désactiver un test qui échoue ; corrigez plutôt le code, ou discutez du
+`pytest -m perf`. Merci de ne pas désactiver un test qui échoue ; corrigez plutôt le code, ou discutez du
 seuil avec l'équipe.
 
 ## Le mot de la fin

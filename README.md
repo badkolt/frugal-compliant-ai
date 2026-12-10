@@ -27,17 +27,7 @@ Prérequis : Python 3.11 ou plus (3.14 conseillé, la version de la plateforme),
 1 Go de disque. Aucune base de données ni service à installer : le SQL passe par SQLite, inclus dans Python.
 Toutes les commandes se lancent **depuis ce dossier** (`frugal-compliant-ai/`).
 
-**Avec [uv](https://docs.astral.sh/uv/getting-started/installation/)** (recommandé) :
-
-```bash
-uv sync
-```
-
-```bash
-uv run python -m frugal.data_gen --scale 1
-```
-
-**Sans uv**, avec `venv` et `pip` (fournis avec Python) :
+L'installation n'utilise que `venv` et `pip`, fournis avec Python :
 
 ```bash
 python3 -m venv .venv
@@ -51,16 +41,17 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+Rendre le code de `src/` importable dans ce venv (une seule fois) :
+
 ```bash
-export PYTHONPATH="$PWD/src"
+python -c "import pathlib, site; pathlib.Path(site.getsitepackages()[0], 'frugal.pth').write_text(str(pathlib.Path('src').resolve()))"
 ```
 
 ```bash
 python -m frugal.data_gen --scale 1
 ```
 
-Ensuite, partout dans les guides, **retirez `uv run`** devant les commandes (`uv run python -m frugal.report` devient
-`python -m frugal.report`). À chaque nouveau terminal : `source .venv/bin/activate` et `export PYTHONPATH="$PWD/src"`.
+À chaque nouveau terminal : `source .venv/bin/activate`, puis les commandes des guides telles quelles.
 
 Environ 10 secondes, 1,5 Go de RAM au pic, ~900 Mo dans `data/`. Machine ou espace disque modeste : `--scale 0.5`.
 
@@ -114,7 +105,7 @@ qu'elle a coûté (temps, lignes renvoyées) et son plan d'exécution (`SCAN` : 
 (voir le [dictionnaire des données](steps/donnees.md)). Les dates sont du texte `AAAA-MM-JJ`.
 
 ```bash
-uv run python -m frugal.sql "SELECT * FROM payments LIMIT 5"
+python -m frugal.sql "SELECT * FROM payments LIMIT 5"
 ```
 
 Mettez la requête entre guillemets doubles et les textes SQL entre guillemets simples : cela marche partout.
@@ -127,7 +118,7 @@ Chaque commande de la démo ajoute une ligne au **journal des runs** (`trace/run
 et affiche, pour chaque étape, l'avant / après et le respect des seuils :
 
 ```bash
-uv run python -m frugal.report
+python -m frugal.report
 ```
 
 ### Lire un bloc du rapport
@@ -138,7 +129,7 @@ uv run python -m frugal.report
   after : 0.030 s, 105,927 rows read, 22 MB                              <- dernier run de la version frugale
   gain  : 933x faster, 57x fewer rows read, same result: True            <- le gain, et la preuve que le résultat n'a pas changé
   run step1_pipeline-20261112T183151673804 | code b48ae7a | data data-900324b1da   <- quel run, quel code, quelles données
-  validated by: NOT VALIDATED -> uv run python -m frugal.trace validate <run_id> --by "Name, role"   <- personne n'a encore validé
+  validated by: NOT VALIDATED -> python -m frugal.trace validate <run_id> --by "Name, role"   <- personne n'a encore validé
 ```
 
 | Ce qu'on lit | Ce qu'il faut vérifier | Pourquoi |
@@ -158,18 +149,18 @@ relancez les étapes concernées : le rapport prend toujours le dernier run de c
 |---|---|---|
 | 1. Pipeline | temps (×900), lignes lues (÷57) | `same result: True` : même sortie que la version de référence |
 | 2. Modèle | variables (79 → 10), temps d'entraînement (÷3) | `[OK]` Gini hors période ≥ 0,45, Brier ≤ 0,06 |
-| 3. Garde-fou | les régressions futures | `uv run pytest -m perf` vert |
+| 3. Garde-fou | les régressions futures | `pytest -m perf` vert |
 | 4a. RAG | tokens par bonne réponse (÷2,6) | taux de bon document et de faits clés ≥ 0,9 |
 | 4b. Agent | tokens de contexte par tour (÷80) | couverture des tâches 100 % |
 
 ### Valider un run (contrôle humain)
 
 ```bash
-uv run python -m frugal.trace list
+python -m frugal.trace list
 ```
 
 ```bash
-uv run python -m frugal.trace validate <run_id> --by "Prénom Nom, rôle"
+python -m frugal.trace validate <run_id> --by "Prénom Nom, rôle"
 ```
 
 La validation est elle-même une ligne du journal : on sait qui a validé quoi, et quand. Relancez `frugal.report` :
@@ -180,7 +171,7 @@ la ligne `validated by` affiche le nom.
 Le journal est un fichier JSON Lines : `frugal.sql` le charge dans la table `runs`.
 
 ```bash
-uv run python -m frugal.sql "SELECT step, count(*) AS n_runs, max(timestamp) AS last_run FROM runs GROUP BY step ORDER BY step"
+python -m frugal.sql "SELECT step, count(*) AS n_runs, max(timestamp) AS last_run FROM runs GROUP BY step ORDER BY step"
 ```
 
 ```
@@ -203,7 +194,7 @@ le guide suivant (le lien « Étape suivante » est en bas de chaque guide). Cha
 
 Avant de passer, vérifiez trois choses :
 
-1. le bloc de l'étape apparaît dans `uv run python -m frugal.report`, avec le gain et `[OK]` ;
+1. le bloc de l'étape apparaît dans `python -m frugal.report`, avec le gain et `[OK]` ;
 2. vous savez répondre aux **trois questions** : quelle ressource a-t-on économisée ? Était-elle vraiment nécessaire ?
    Qu'a-t-on risqué en échange ?
 3. si vous avez modifié `requirements.yaml` pendant un exercice, remettez la valeur d'origine (le guide l'indique).
@@ -234,11 +225,11 @@ confirmer. On transforme les exigences en habitudes d'ingénierie :
 ### Casser volontairement le garde-fou (étape 3)
 
 ```bash
-FRUGAL_REGRESSION=apply uv run pytest -m perf
+FRUGAL_REGRESSION=apply pytest -m perf
 ```
 
 ```bash
-FRUGAL_REGRESSION=dedup uv run pytest -m perf
+FRUGAL_REGRESSION=dedup pytest -m perf
 ```
 
 ### Le garde-fou à chaque commit (hook Git)
@@ -256,11 +247,11 @@ Un commit qui rend le code plus lent, plus gourmand ou faux est alors refusé (`
 ### Serveur RAG et LLM interne
 
 `frugal.rag_eval` démarre seul un serveur RAG local. Pour le voir tourner, lancez-le dans un autre terminal :
-`uv run python -m frugal.blackbox_rag`.
+`python -m frugal.blackbox_rag`.
 
 Par défaut, un simulateur hors ligne (« stub ») joue le rôle du LLM : il est déterministe et estime les tokens
 (caractères / 4). Pour brancher un vrai LLM (toute API compatible OpenAI), copiez `.env.example` en `.env`, remplissez-le,
-puis lancez les commandes avec `uv run --env-file .env ...` (sans uv : `set -a; source .env; set +a`) :
+puis chargez-le une fois par terminal avec `set -a; source .env; set +a` :
 
 ```
 LLM_MODE=live
@@ -275,7 +266,7 @@ quand même « trop de requêtes » (429), le client attend et réessaie, jusqu'
 limite par le nombre de participants.
 
 **Documents pour un RAG interne.** Pour charger le corpus fictif dans un autre RAG :
-`uv run python -m frugal.rag_corpus --out export_rag --format md txt html jsonl` (un ou plusieurs formats).
+`python -m frugal.rag_corpus --out export_rag --format md txt html jsonl` (un ou plusieurs formats).
 Le dossier contient aussi `metadata.csv` et un `LISEZMOI.txt` qui dit ce que l'ingestion doit conserver.
 
 ### Plan du dépôt
@@ -285,10 +276,10 @@ Le dossier contient aussi `metadata.csv` et un `LISEZMOI.txt` qui dit ce que l'i
 | `requirements.yaml` | le contrat : seuils de qualité, budgets de ressources, champs de trace ; lu par le code et les tests |
 | `src/frugal/` | générateur de données, pipeline, sélection de modèle, mesure, trace, rapport, outil SQL, RAG |
 | `steps/` | un guide par étape, la synthèse des leviers (`synthese.md`), le glossaire (`glossaire.md`) et le dictionnaire des données (`donnees.md`) |
-| `tests/` | garde-fous de qualité et de performance (`uv run pytest -m perf`) |
+| `tests/` | garde-fous de qualité et de performance (`pytest -m perf`) |
 | `hooks/pre-commit` | le garde-fou lancé avant chaque commit (`git config core.hooksPath hooks`) |
 | `.gitlab-ci.yml` | le même garde-fou en job de CI, pour une équipe qui administre une CI |
-| `requirements.txt` | les paquets, versions figées, pour une installation sans uv |
+| `requirements.txt` | les paquets, versions figées (`pip install -r requirements.txt`) |
 | `.env.example` | modèle de configuration du LLM (interne, ou Groq pour l'animateur) |
 | `agent_lab/` | tâches et variantes de contexte pour l'agent de code (étape 4b) |
 | `AGENTS.md` | fichier de contexte court et versionné pour les agents de code |

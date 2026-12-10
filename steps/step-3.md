@@ -69,10 +69,10 @@ Le même contrôle peut tourner en CI (`.gitlab-ci.yml`), quand une équipe admi
 ```yaml
 perf-guard:
   script:
-    - uv sync --frozen
-    - uv run python -m frugal.data_gen --scale 0.2     # petites données : le job reste rapide
-    - uv run python -m frugal.model_select
-    - uv run pytest -m perf -v
+    - pip install -r requirements.txt
+    - python -m frugal.data_gen --scale 0.2     # petites données : le job reste rapide
+    - python -m frugal.model_select
+    - pytest -m perf -v
   artifacts:            # le journal des runs et la model card sont des preuves : on les garde
     when: always
     paths: [trace/runs.jsonl, MODEL_CARD.md, results/model_selection.csv]
@@ -84,7 +84,7 @@ perf-guard:
 ### 3.1 Lancer le garde-fou : tout est vert
 
 ```bash
-uv run pytest -m perf -v -s
+pytest -m perf -v -s
 ```
 
 ```
@@ -106,7 +106,7 @@ de mesure, mais une régression ×10 sera attrapée.
 Question au public : « un collègue “simplifie” le pipeline ; il devient 40 fois plus lent mais reste juste. Un test le verra-t-il ? »
 
 ```bash
-FRUGAL_REGRESSION=apply uv run pytest -m perf
+FRUGAL_REGRESSION=apply pytest -m perf
 ```
 
 ```
@@ -121,7 +121,7 @@ FAILED tests/test_guard.py::test_pipeline_peak_memory - peak Python memory 48.7 
 ### 3.3 Casser la qualité : code rapide mais faux
 
 ```bash
-FRUGAL_REGRESSION=dedup uv run pytest -m perf
+FRUGAL_REGRESSION=dedup pytest -m perf
 ```
 
 ```
@@ -153,7 +153,7 @@ qui se voit en revue de code.
 Un des tests vérifie que chaque run contient les champs exigés par `trace.required_fields`. Pour le voir en SQL :
 
 ```bash
-uv run python -m frugal.sql "SELECT step, count(*) AS n_runs, count(DISTINCT code_version) AS n_code_versions, count(DISTINCT data_version) AS n_data_versions FROM runs GROUP BY step ORDER BY step"
+python -m frugal.sql "SELECT step, count(*) AS n_runs, count(DISTINCT code_version) AS n_code_versions, count(DISTINCT data_version) AS n_data_versions FROM runs GROUP BY step ORDER BY step"
 ```
 
 ```
@@ -171,12 +171,12 @@ versions du code, car le code a évolué. Pour chaque chiffre, on sait retrouver
 Le rapport ne relance pas les tests (ils prennent quelques secondes et dépendent de la machine) : il le rappelle.
 
 ```
-3. Guard - `uv run pytest -m perf` (run it; budgets in requirements.yaml)
+3. Guard - `pytest -m perf` (run it; budgets in requirements.yaml)
 ```
 
 | Ce qu'on vérifie | C'est validé si… |
 |---|---|
-| `uv run pytest -m perf` | `13 passed` |
+| `pytest -m perf` | `13 passed` |
 | `FRUGAL_REGRESSION=apply` | 2 échecs : temps et mémoire |
 | `FRUGAL_REGRESSION=dedup` | 1 échec : résultat différent de la référence |
 | un commit avec régression, hook activé | `Commit blocked` |

@@ -7,5 +7,5 @@ from frugal import data_dir
 def data():
     d = data_dir()
     if not (d / "manifest.json").exists():
-        pytest.skip("data missing: uv run python -m frugal.data_gen --scale 1")
+        pytest.skip("data missing: python -m frugal.data_gen --scale 1")
     return d

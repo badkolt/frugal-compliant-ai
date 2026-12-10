@@ -1,6 +1,6 @@
 """CSV or Parquet: the same answer, read two ways (steps 0 and 1).
 
-    uv run python -m frugal.formats
+    python -m frugal.formats
 
 For ``payments``: count the rows, then average one column (``amount_due``), from the CSV
 export and from the Parquet file. Prints the time and the bytes each read had to touch.

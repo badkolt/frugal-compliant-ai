@@ -31,7 +31,7 @@ Le détail des tables et des fichiers est dans le [dictionnaire des données](do
 | **Index** | Une copie triée d'une ou plusieurs colonnes, qui permet de trouver des lignes sans parcourir toute la table. |
 | **pyarrow** | La bibliothèque qui lit les fichiers Parquet : elle n'ouvre que les colonnes demandées et filtre les lignes à la lecture. |
 | **Projection de colonnes** | Ne lire que les colonnes nécessaires (`SELECT customer_id, region` plutôt que `SELECT *`). |
-| **Requête N+1** | Une boucle qui envoie une requête par élément (ici une par client, ≈ 3 000) au lieu d'une seule requête pour tous. C'est 91 % du temps de la version lente. |
+| **Requête N+1** | Une boucle qui envoie une requête par élément (ici une par client, ≈ 3 000) au lieu d'une seule requête pour tous. C'est 93 % du temps de la version lente. |
 | **`apply` (pandas)** | Appliquer une fonction Python ligne par ligne. Lent par rapport à une opération sur toute la colonne ou en SQL. |
 | **Filtrer avant de joindre** | Réduire chaque table aux lignes utiles avant de les assembler, pour ne pas assembler des millions de lignes qu'on jettera ensuite. |
 | **Jointure** | Assembler deux tables sur une clé commune (ex. paiements et crédits sur `credit_id`). |
@@ -67,7 +67,7 @@ Le détail des tables et des fichiers est dans le [dictionnaire des données](do
 
 | Terme | Définition |
 |---|---|
-| **Garde-fou** | Des tests automatiques qui échouent si le code devient plus lent, plus gourmand ou faux. Lancés par `uv run pytest -m perf`. |
+| **Garde-fou** | Des tests automatiques qui échouent si le code devient plus lent, plus gourmand ou faux. Lancés par `pytest -m perf`. |
 | **Régression** | Un changement qui dégrade le résultat ou la performance par rapport à avant. |
 | **Budget relatif** | Le temps mesuré en multiple d'une requête de référence lancée sur la même machine (ex. ≤ 5×), plutôt qu'en secondes. Il ne dépend pas de la vitesse de la machine. |
 | **Budget déterministe** | Une mesure qui donne toujours le même résultat (lignes lues, nombre de variables) : le test ne peut pas être instable. |

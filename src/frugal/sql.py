@@ -1,7 +1,7 @@
 """Run one SQL query on the workshop data with SQLite (built into Python), and show what it cost.
 
-    uv run python -m frugal.sql "SELECT * FROM payments LIMIT 5"
-    uv run python -m frugal.sql "SELECT step, count(*) FROM runs GROUP BY step"
+    python -m frugal.sql "SELECT * FROM payments LIMIT 5"
+    python -m frugal.sql "SELECT step, count(*) FROM runs GROUP BY step"
 
 Tables you can query:
 
@@ -71,7 +71,7 @@ def connect(query: str = "") -> sqlite3.Connection:
     """In-memory SQLite with the workshop database attached and the files the query names loaded."""
     db = data_dir() / "frugal.sqlite"
     if not db.exists():
-        raise SystemExit("data missing: uv run python -m frugal.data_gen --scale 1")
+        raise SystemExit("data missing: python -m frugal.data_gen --scale 1")
     con = sqlite3.connect("file::memory:", uri=True)    # uri=True: ATTACH accepts ?mode=ro
     con.execute(f"ATTACH DATABASE 'file:{db.as_posix()}?mode=ro' AS main_db")
     for t in ("customers", "credits", "payments"):
